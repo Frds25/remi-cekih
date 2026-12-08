@@ -228,6 +228,27 @@
     transition:transform .2s ease;
   }
   .seat.giliran .avatar, #saya.giliran .avatar { transform:scale(1.06); }
+  .avatar.speaking {
+    box-shadow:0 0 0 2.5px var(--mint), 0 0 14px rgba(82,227,144,.9) !important;
+    border-color:#fff !important;
+    transform:scale(1.08);
+  }
+  .settings-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .settings-row select {
+    font:inherit; padding:8px 10px; border-radius:9px;
+    border:1.5px solid rgba(255,255,255,.16); background:#101c16; color:#fff;
+    font-size:.82rem; font-weight:600;
+  }
+  .settings-row select:focus { border-color:var(--mint); outline:none; }
+  .placard-settings {
+    display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center;
+    padding:4px 8px; border-radius:9px; background:rgba(0,0,0,.28); border:1px solid rgba(222,176,86,.22);
+    font-size:.7rem;
+  }
+  .placard-settings select {
+    font:inherit; font-size:.7rem; font-weight:700; padding:2px 6px; border-radius:6px;
+    background:#101c16; color:var(--emas); border:1px solid rgba(222,176,86,.4);
+  }
   .avatar.kosong { background:rgba(255,255,255,.04); border:1.5px dashed rgba(255,255,255,.32); color:rgba(255,255,255,.5); box-shadow:none; }
   .nama { font-weight:bold; font-size:clamp(.68rem, 1.45vh, .84rem); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .skor {
@@ -931,6 +952,23 @@
     <label>Nama Pemain
       <input id="nama" maxlength="12" placeholder="Masukkan namamu..." autocomplete="off">
     </label>
+
+    <div class="settings-row">
+      <label>Target Menang
+        <select id="setTarget">
+          <option value="500">500 Poin (Cepat)</option>
+          <option value="1000" selected>1000 Poin (Standar)</option>
+          <option value="1500">1500 Poin (Panjang)</option>
+        </select>
+      </label>
+      <label>Timer Giliran
+        <select id="setTimer">
+          <option value="15">15 Detik (Kilat)</option>
+          <option value="30" selected>30 Detik (Normal)</option>
+          <option value="45">45 Detik (Santai)</option>
+        </select>
+      </label>
+    </div>
 
     <div class="lobby-tabs" role="tablist">
       <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">🌐 Main Online</button>
@@ -1716,23 +1754,100 @@ function tampilBanner(teks) {
 
 // ---------- Voice Chat Online (WebRTC Perfect Negotiation) ----------
 const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-const rtcPeers = new Map(); // peerIdx -> { pc, makingOffer, ignoreOffer, audioEl }
+const rtcPeers = new Map(); // peerIdx -> { pc, makingOffer, ignoreOffer, audioEl, analyser, source }
 const mutedPeers = new Set();
-let localMicStream = null;
+const speakingPeers = new Set();
+let localMicStream = null, localMicAnalyser = null, localMicSource = null, voiceMeterTimer = null;
 let micActive = false;
 
+function ensureVoiceMeterRunning() {
+  if (voiceMeterTimer) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  voiceMeterTimer = setInterval(() => {
+    let changed = false;
+    const checkAnalyser = (analyser, idx) => {
+      if (!analyser) return false;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += data[i];
+      const avg = sum / data.length;
+      const isSpk = avg > 16;
+      const wasSpk = speakingPeers.has(idx);
+      if (isSpk && !wasSpk) { speakingPeers.add(idx); changed = true; }
+      else if (!isSpk && wasSpk) { speakingPeers.delete(idx); changed = true; }
+      return isSpk;
+    };
+
+    if (micActive && localMicAnalyser) {
+      checkAnalyser(localMicAnalyser, S.me);
+    } else if (speakingPeers.has(S.me)) {
+      speakingPeers.delete(S.me); changed = true;
+    }
+
+    for (const [idx, entry] of rtcPeers.entries()) {
+      const pl = (S.players || [])[idx];
+      if (!pl || !pl.micOn || mutedPeers.has(idx)) {
+        if (speakingPeers.has(idx)) { speakingPeers.delete(idx); changed = true; }
+      } else {
+        checkAnalyser(entry.analyser, idx);
+      }
+    }
+
+    if (changed) syncSpeakingUI();
+  }, 110);
+}
+
+function syncSpeakingUI() {
+  const myAv = document.querySelector('#sayaInfo .avatar');
+  if (myAv) myAv.classList.toggle('speaking', speakingPeers.has(S.me));
+  for (let i = 0; i < 4; i++) {
+    if (i === S.me) continue;
+    const rel = (i - S.me + 4) % 4;
+    const av = document.querySelector(`#seat${rel} .avatar`);
+    if (av) av.classList.toggle('speaking', speakingPeers.has(i));
+  }
+}
+
+function attachAnalyserToStream(stream) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const source = audioCtx.createMediaStreamSource(stream);
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.smoothingTimeConstant = 0.5;
+    source.connect(analyser); // JANGAN sambung ke destination agar tidak feedback/echo
+    ensureVoiceMeterRunning();
+    return { source, analyser };
+  } catch {
+    return null;
+  }
+}
+
 function cleanupAllRTC() {
+  clearInterval(voiceMeterTimer);
+  voiceMeterTimer = null;
+  speakingPeers.clear();
   for (const [idx, entry] of rtcPeers.entries()) {
+    try { if (entry.source) entry.source.disconnect(); } catch {}
     try { entry.pc.close(); } catch {}
     if (entry.audioEl) entry.audioEl.remove();
   }
   rtcPeers.clear();
   mutedPeers.clear();
+  try { if (localMicSource) localMicSource.disconnect(); } catch {}
+  localMicSource = null;
+  localMicAnalyser = null;
   if (localMicStream) {
     localMicStream.getTracks().forEach(t => t.stop());
     localMicStream = null;
   }
   micActive = false;
+  syncSpeakingUI();
   updateMicButtonUI();
 }
 
@@ -1753,8 +1868,10 @@ function syncRtcPeers() {
   for (const [idx, entry] of [...rtcPeers.entries()]) {
     const pl = S.players[idx];
     if (!pl || pl.isBot || idx === S.me) {
+      try { if (entry.source) entry.source.disconnect(); } catch {}
       try { entry.pc.close(); } catch {}
       if (entry.audioEl) entry.audioEl.remove();
+      speakingPeers.delete(idx);
       rtcPeers.delete(idx);
     }
   }
@@ -1811,6 +1928,10 @@ function getOrCreatePeer(peerIdx) {
       entry.audioEl.srcObject = stream;
       entry.audioEl.muted = mutedPeers.has(peerIdx);
       entry.audioEl.play().catch(() => {});
+      if (!entry.analyser) {
+        const res = attachAnalyserToStream(stream);
+        if (res) { entry.source = res.source; entry.analyser = res.analyser; }
+      }
     }
   };
 
@@ -1872,6 +1993,8 @@ async function toggleMic() {
         localMicStream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
+        const resLocal = attachAnalyserToStream(localMicStream);
+        if (resLocal) { localMicSource = resLocal.source; localMicAnalyser = resLocal.analyser; }
         // Attach track ke semua peer manusia yang ada
         S.players.forEach((pl, idx) => {
           if (idx === S.me || pl.isBot) return;
@@ -2218,7 +2341,7 @@ function gabung(bots) {
   ensureAudio();
   manualLeave = false;
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
-  sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots }));
+  sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 1000), turnSec:+($('setTimer')?.value || 30) }));
 }
 $('tabOnline').onclick = () => {
   $('tabOnline').classList.add('aktif'); $('tabSolo').classList.remove('aktif');
@@ -2277,7 +2400,7 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
     ? `<button type="button" class="mic-badge ${isMuted ? 'muted' : ''}" data-mute-peer="${i}" title="${isMuted ? 'Klik untuk buka suara' : 'Klik untuk bisukan pemain ini'}">${isMuted ? '🔇' : '🎤'}</button>`
     : '';
   const cekihUI = (p.cekih || micBadge) ? `<div class="status-row">${p.cekih ? '<span class="badge">CEKIH!</span><span class="tutupan-slot" title="Kartu Tutupan"></span>' : ''}${micBadge}</div>` : '';
-  return `${turnBadge}<div class="seat-ident"><div class="avatar" style="background:${PAL[i]}">${esc([...p.name.replace(/^Bot /, '')][0] || '?')}</div>
+  return `${turnBadge}<div class="seat-ident"><div class="avatar ${speakingPeers.has(i) ? 'speaking' : ''}" style="background:${PAL[i]}">${esc([...p.name.replace(/^Bot /, '')][0] || '?')}</div>
     <div><div class="nama">${esc(p.name)}</div><div class="skor">${p.score} • ${p.n} kartu${p.deadPenalty ? ` • mati -${p.deadPenalty}` : ''}</div></div>${cekihUI}</div>
     <div class="kipas">${Array.isArray(p.openHand) && p.openHand.length
       ? p.openHand.map(c => face(c, 'mini')).join('')
@@ -2316,7 +2439,7 @@ function render() {
   const estValTmp = estTmp.netScore - deadPenTmp;
   const seriPill = play && mp ? `<span class="status-pill ${estTmp.hasSeri ? 'ok' : 'warn'}">${estTmp.hasSeri ? 'Seri ✓' : 'Belum Seri'} • ${estValTmp >= 0 ? '+' + estValTmp : estValTmp}</span>` : '';
   const clearSelBtn = sel.size > 0 ? `<button type="button" class="btn-mini" id="bBatalPilih" title="Batalkan pilihan kartu">Batal (${sel.size})</button>` : '';
-  $('sayaInfo').innerHTML = mp ? `${myTurnBadge}<div class="avatar" style="background:${PAL[me]}">${esc([...mp.name][0] || '?')}</div>
+  $('sayaInfo').innerHTML = mp ? `${myTurnBadge}<div class="avatar ${speakingPeers.has(me) ? 'speaking' : ''}" style="background:${PAL[me]}">${esc([...mp.name][0] || '?')}</div>
     <div><div class="nama">${esc(mp.name)} (kamu) • ${mp.score} poin${mp.deadPenalty ? ` • mati -${mp.deadPenalty}` : ''}</div></div>${seriPill}${clearSelBtn}${myCekihUI}`
     : '<div class="avatar kosong">+</div><div class="nama">Kamu</div>';
   const bBatal = $('bBatalPilih');
@@ -2398,6 +2521,15 @@ function render() {
         <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button> <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link Undangan</button>
       </div>
       <div class="seat-pills">${seatPills}</div>
+      <div class="placard-settings">
+        <span>🎯 Target: ${S.isHost
+          ? `<select id="hostTarget"><option value="500" ${S.targetScore===500?'selected':''}>500</option><option value="1000" ${(S.targetScore||1000)===1000?'selected':''}>1000</option><option value="1500" ${S.targetScore===1500?'selected':''}>1500</option></select>`
+          : `<b>${S.targetScore || 1000}</b>`} poin</span>
+        <span>•</span>
+        <span>⏱ Timer: ${S.isHost
+          ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
+          : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
+      </div>
       <div class="kecil">${P.length}/4 pemain di meja • ${readyCount}/4 sudah Siap</div>
       ${P.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
         <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Klik untuk Batal)' : '✓ Konfirmasi Siap'}</button>
@@ -2900,6 +3032,14 @@ $('tangan').addEventListener('touchend', () => {
   isTouchDragging = false;
 });
 
+$('pusat').addEventListener('change', (e) => {
+  if (e.target.id === 'hostTarget' || e.target.id === 'hostTimer') {
+    const tVal = +($('hostTarget')?.value || S.targetScore || 1000);
+    const sVal = +($('hostTimer')?.value || ((S.turnMs || 30000) / 1000));
+    bunyi('klik');
+    kirim({ t: 'room_settings', targetScore: tVal, turnSec: sVal });
+  }
+});
 $('pusat').addEventListener('click', (e) => {
   if (e.target.closest('#bSalinKode')) {
     bunyi('klik');
@@ -3390,7 +3530,7 @@ setInterval(() => {
   const wEl = $('waktu');
   wEl.textContent = dtk ? `${dtk} dtk` : '';
   wEl.classList.toggle('kritis', dtk > 0 && dtk <= 8);
-  $('bar').firstElementChild.style.width = sisa ? (sisa / TURN_MS * 100) + '%' : '0';
+  $('bar').firstElementChild.style.width = sisa ? (sisa / (S.turnMs || TURN_MS) * 100) + '%' : '0';
 }, 250);
 
 $('bUrut').onclick = () => {
