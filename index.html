@@ -435,6 +435,24 @@
   #tangan .card.dragging { opacity:.38; transform:rotate(0deg) translateY(-8px) scale(.94); }
   #tangan .card.drop-before { box-shadow:-4px 0 0 2.5px var(--mint), 0 8px 16px rgba(84,233,138,.45) !important; }
   #tangan .card.drop-after { box-shadow:4px 0 0 2.5px var(--mint), 0 8px 16px rgba(84,233,138,.45) !important; }
+  .ular-wrap.drop-zone-aktif {
+    border-color:var(--emas) !important; border-style:solid !important;
+    background:rgba(222,176,86,.16) !important;
+    box-shadow:0 0 0 2px var(--emas), inset 0 0 18px rgba(222,176,86,.28);
+  }
+  .grup.drop-zone-aktif {
+    border-color:var(--mint) !important;
+    box-shadow:0 0 0 2.5px var(--mint), 0 0 16px rgba(82,227,144,.85) !important;
+    transform:scale(1.06);
+  }
+  #dragGhost {
+    position:fixed; left:0; top:0; pointer-events:none; z-index:150;
+    width:var(--hcw); height:calc(var(--hcw)*1.42);
+    border-radius:6px; overflow:hidden; opacity:.94;
+    box-shadow:0 16px 32px rgba(0,0,0,.7), 0 0 0 2px var(--emas);
+    will-change:transform; display:none;
+  }
+  #dragGhost svg { width:100%; height:100%; display:block; }
   #tangan .card.grup-0 { box-shadow:0 0 0 2px var(--mint), 0 4px 10px rgba(84,233,138,.35); border-bottom:4px solid var(--mint); }
   #tangan .card.grup-1 { box-shadow:0 0 0 2px var(--cyan), 0 4px 10px rgba(56,189,248,.35); border-bottom:4px solid var(--cyan); }
   #tangan .card.grup-tunggu { box-shadow:0 0 0 2px var(--emas), 0 4px 10px rgba(217,164,65,.35); border-bottom:4px dashed var(--emas); }
@@ -796,6 +814,7 @@
 </head>
 <body>
 <div id="terbangLayer"></div>
+<div id="dragGhost"></div>
 <div id="rtcAudioContainer" style="display:none"></div>
 <div id="bannerRonde"></div>
 
@@ -2507,6 +2526,121 @@ $('tangan').addEventListener('keydown', (e) => {
   }
 });
 
+function clearDropZones() {
+  document.querySelectorAll('.drop-zone-aktif').forEach(el => el.classList.remove('drop-zone-aktif'));
+  const g = $('dragGhost');
+  if (g) { g.style.display = 'none'; g.innerHTML = ''; }
+}
+
+function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
+  if (S.phase !== 'play' || S.turn !== S.me) return;
+  if (S.step === 'overflow') return pesan('Buang dulu kartu kelebihan yang tertutup.');
+  if (S.step !== 'act') return pesan('Tarik kartu terlebih dahulu sebelum menyambung.');
+  const { cw, ch } = getCardMetrics();
+  if (!srcPt) {
+    const srcEl = document.querySelector(`#tangan .card[data-id="${cardId}"]`);
+    srcPt = pusatRect(srcEl || $('tangan'), cw, ch);
+  }
+  myPendingMelds = [srcPt];
+  kirim({ t:'extend', owner: ownerIdx, meld: meldIdx, id: cardId });
+  sel.clear();
+}
+
+function buangKartuById(chosenId, srcPt = null) {
+  if (S.phase !== 'play' || S.turn !== S.me) return;
+  if (S.step !== 'act') return pesan('Tarik kartu dulu sebelum membuang.');
+  const chosenCard = S.hand.find(c => c.id === chosenId);
+  if (!chosenCard) return;
+  if (chosenCard.rank === 0) return pesan('Kartu Joker tidak dapat dibuang ke tumpukan buangan!');
+
+  const { cw, ch } = getCardMetrics();
+  if (!srcPt) {
+    const srcEl = document.querySelector(`#tangan .card[data-id="${chosenId}"]`);
+    srcPt = pusatRect(srcEl || $('tangan'), cw, ch);
+  }
+  const execDiscard = () => {
+    myPendingDiscard = { cardId: chosenId, pt: srcPt, isOverflow: false };
+    kirim({ t:'discard', id: chosenId });
+    sel.clear();
+  };
+
+  if (S.hand.length - 1 > 7) {
+    const sisaTangan = S.hand.filter(c => c.id !== chosenId);
+    const { tags } = hitungEstimasiTangan(urutan(sisaTangan), (S.players[S.me] || {}).melds || []);
+    if (tags.some(t => t >= 0)) {
+      return bukaModalKonfirm(
+        `Setelah membuang kartu ini, kartu di tanganmu masih ${sisaTangan.length} (> 7) dan akan dikocok tertutup untuk dibuang ke Kartu Mati (kena denda), padahal masih ada kombinasi di tangan yang bisa diturunkan.`,
+        execDiscard
+      );
+    }
+  }
+  execDiscard();
+}
+
+// Desktop HTML5 Drag-to-Discard & Drag-to-Extend on #felt
+$('felt').addEventListener('dragover', (e) => {
+  if (!dragId || S.phase !== 'play' || S.turn !== S.me || S.step !== 'act') return;
+  const grupEl = e.target.closest('.grup[data-owner][data-meld]');
+  if (grupEl) {
+    const ownerIdx = +grupEl.dataset.owner, meldIdx = +grupEl.dataset.meld;
+    const mCards = S.players[ownerIdx] && S.players[ownerIdx].melds && S.players[ownerIdx].melds[meldIdx];
+    const draggedCard = S.hand.find(c => c.id === dragId);
+    const myMelds = (S.players[S.me] || {}).melds || [];
+    if (draggedCard && mCards && cekBisaSambungMeja(mCards, draggedCard, myMelds)) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      clearDropZones();
+      grupEl.classList.add('drop-zone-aktif');
+      return;
+    }
+  }
+  const ularWrap = e.target.closest('.ular-wrap');
+  if (ularWrap) {
+    const draggedCard = S.hand.find(c => c.id === dragId);
+    if (draggedCard && draggedCard.rank !== 0) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      clearDropZones();
+      ularWrap.classList.add('drop-zone-aktif');
+      return;
+    }
+  }
+});
+
+$('felt').addEventListener('dragleave', (e) => {
+  const zone = e.target.closest('.ular-wrap, .grup');
+  if (zone && !zone.contains(e.relatedTarget)) {
+    zone.classList.remove('drop-zone-aktif');
+  }
+});
+
+$('felt').addEventListener('drop', (e) => {
+  if (!dragId || S.phase !== 'play' || S.turn !== S.me || S.step !== 'act') return;
+  const grupEl = e.target.closest('.grup[data-owner][data-meld]');
+  if (grupEl) {
+    const ownerIdx = +grupEl.dataset.owner, meldIdx = +grupEl.dataset.meld;
+    const mCards = S.players[ownerIdx] && S.players[ownerIdx].melds && S.players[ownerIdx].melds[meldIdx];
+    const draggedCard = S.hand.find(c => c.id === dragId);
+    const myMelds = (S.players[S.me] || {}).melds || [];
+    if (draggedCard && mCards && cekBisaSambungMeja(mCards, draggedCard, myMelds)) {
+      e.preventDefault();
+      const idToExt = dragId;
+      dragId = null; dropPlan = null;
+      clearDropZones();
+      sambungKartuById(idToExt, ownerIdx, meldIdx);
+      return;
+    }
+  }
+  const ularWrap = e.target.closest('.ular-wrap');
+  if (ularWrap) {
+    e.preventDefault();
+    const idToDisc = dragId;
+    dragId = null; dropPlan = null;
+    clearDropZones();
+    buangKartuById(idToDisc);
+  }
+});
+
 $('tangan').addEventListener('dragstart', (e) => {
   if (S.step === 'overflow') return;
   const b = e.target.closest('.card'); if (!b) return;
@@ -2568,18 +2702,20 @@ $('tangan').addEventListener('drop', (e) => {
   e.preventDefault();
   commitDropPlan();
 });
-$('tangan').addEventListener('dragend', () => { dragId = null; dropPlan = null; render(); });
+$('tangan').addEventListener('dragend', () => { dragId = null; dropPlan = null; clearDropZones(); render(); });
 
-let touchStartX = 0, touchStartY = 0, isTouchDragging = false;
+let touchStartX = 0, touchStartY = 0, isTouchDragging = false, touchDropTarget = null;
 $('tangan').addEventListener('touchstart', (e) => {
   if (S.step === 'overflow' || e.touches.length !== 1) return;
   const b = e.target.closest('.card'); if (!b) return;
   dragId = b.dataset.id;
   dropPlan = null;
+  touchDropTarget = null;
   touchStartX = e.touches[0].clientX;
   touchStartY = e.touches[0].clientY;
   isTouchDragging = false;
 }, { passive: true });
+
 $('tangan').addEventListener('touchmove', (e) => {
   if (!dragId || e.touches.length !== 1) return;
   const t = e.touches[0];
@@ -2588,10 +2724,69 @@ $('tangan').addEventListener('touchmove', (e) => {
     const activeEl = document.querySelector(`#tangan .card[data-id="${dragId}"]`);
     if (activeEl) activeEl.classList.add('dragging');
   }
-  if (isTouchDragging) { e.preventDefault(); updateDropPreview(t.clientX); }
+  if (!isTouchDragging) return;
+  e.preventDefault();
+
+  const tanganRect = $('tangan').getBoundingClientRect();
+  const canAct = S.phase === 'play' && S.turn === S.me && S.step === 'act';
+  if (canAct && t.clientY < tanganRect.top - 8) {
+    document.querySelectorAll('#tangan .card').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+    dropPlan = null;
+    clearDropZones();
+
+    const ghost = $('dragGhost');
+    const cardObj = S.hand.find(c => c.id === dragId);
+    if (ghost && cardObj) {
+      if (!ghost.innerHTML) ghost.innerHTML = art(cardObj);
+      const gw = ghost.offsetWidth || 54, gh = ghost.offsetHeight || 76;
+      ghost.style.display = 'block';
+      ghost.style.transform = `translate3d(${(t.clientX - gw / 2).toFixed(1)}px, ${(t.clientY - gh * 0.7).toFixed(1)}px, 0) scale(1.06)`;
+    }
+
+    touchDropTarget = null;
+    const els = document.elementsFromPoint ? document.elementsFromPoint(t.clientX, t.clientY) : [document.elementFromPoint(t.clientX, t.clientY)].filter(Boolean);
+    for (const el of els) {
+      const grupEl = el.closest && el.closest('.grup[data-owner][data-meld]');
+      if (grupEl) {
+        const ownerIdx = +grupEl.dataset.owner, meldIdx = +grupEl.dataset.meld;
+        const mCards = S.players[ownerIdx] && S.players[ownerIdx].melds && S.players[ownerIdx].melds[meldIdx];
+        const myMelds = (S.players[S.me] || {}).melds || [];
+        if (cardObj && mCards && cekBisaSambungMeja(mCards, cardObj, myMelds)) {
+          grupEl.classList.add('drop-zone-aktif');
+          touchDropTarget = { type: 'extend', owner: ownerIdx, meld: meldIdx, x: t.clientX, y: t.clientY };
+          return;
+        }
+      }
+      const ularWrap = el.closest && el.closest('.ular-wrap');
+      if (ularWrap && cardObj && cardObj.rank !== 0) {
+        ularWrap.classList.add('drop-zone-aktif');
+        touchDropTarget = { type: 'discard', x: t.clientX, y: t.clientY };
+        return;
+      }
+    }
+  } else {
+    clearDropZones();
+    touchDropTarget = null;
+    updateDropPreview(t.clientX);
+  }
 }, { passive: false });
+
 $('tangan').addEventListener('touchend', () => {
   if (!dragId) return;
+  const target = touchDropTarget;
+  const draggedId = dragId;
+  touchDropTarget = null;
+  clearDropZones();
+
+  if (isTouchDragging && target) {
+    const ghostPt = { x: target.x - 24, y: target.y - 40 };
+    dragId = null; dropPlan = null; isTouchDragging = false;
+    render();
+    if (target.type === 'discard') buangKartuById(draggedId, ghostPt);
+    else if (target.type === 'extend') sambungKartuById(draggedId, target.owner, target.meld, ghostPt);
+    return;
+  }
+
   if (isTouchDragging) commitDropPlan();
   else { dragId = null; dropPlan = null; }
   isTouchDragging = false;
@@ -2662,14 +2857,8 @@ $('felt').addEventListener('click', (e) => {
     bunyi('klik');
     return bukaInspekPemain(+g.dataset.owner);
   }
-  if (S.step === 'overflow') return pesan('Buang dulu kartu kelebihan yang tertutup.');
   if (sel.size !== 1) return pesan('Pilih tepat 1 kartu dari tangan untuk menyambung.');
-  const { cw, ch } = getCardMetrics();
-  const id = [...sel][0];
-  const srcEl = document.querySelector(`#tangan .card[data-id="${id}"]`);
-  myPendingMelds = [pusatRect(srcEl || $('tangan'), cw, ch)];
-  kirim({ t:'extend', owner:+g.dataset.owner, meld:+g.dataset.meld, id });
-  sel.clear();
+  sambungKartuById([...sel][0], +g.dataset.owner, +g.dataset.meld);
 });
 
 // ---------- Modal Ambil Buangan (termasuk Opsi Ambil & Tutup!) ----------
@@ -3059,28 +3248,7 @@ $('bDiscard').onclick = () => {
     return;
   }
 
-  const chosenCard = S.hand.find(c => c.id === chosenId);
-  if (chosenCard && chosenCard.rank === 0) {
-    return pesan('Kartu Joker tidak dapat dibuang ke tumpukan buangan!');
-  }
-
-  const execDiscard = () => {
-    myPendingDiscard = { cardId: chosenId, pt: pusatRect(srcEl || $('tangan'), cw, ch), isOverflow: false };
-    kirim({ t:'discard', id:chosenId });
-    sel.clear();
-  };
-
-  if (S.step === 'act' && S.hand.length - 1 > 7) {
-    const sisaTangan = S.hand.filter(c => c.id !== chosenId);
-    const { tags } = hitungEstimasiTangan(urutan(sisaTangan), (S.players[S.me] || {}).melds || []);
-    if (tags.some(t => t >= 0)) {
-      return bukaModalKonfirm(
-        `Setelah membuang kartu ini, kartu di tanganmu masih ${sisaTangan.length} (> 7) dan akan dikocok tertutup untuk dibuang ke Kartu Mati (kena denda), padahal masih ada kombinasi di tangan yang bisa diturunkan.`,
-        execDiscard
-      );
-    }
-  }
-  execDiscard();
+  buangKartuById(chosenId, pusatRect(srcEl || $('tangan'), cw, ch));
 };
 $('bToom').onclick = () => {
   const purpleIds = S.purpleIds || [];
