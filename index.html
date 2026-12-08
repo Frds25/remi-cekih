@@ -27,7 +27,8 @@
       radial-gradient(circle at 50% 55%, rgba(82,227,144,.06) 0%, transparent 60%),
       radial-gradient(ellipse at 50% 50%, #0c1f19 0%, #040a08 100%);
   }
-  button { font:inherit; cursor:pointer; }
+  html, body { touch-action:manipulation; }
+  button { font:inherit; cursor:pointer; touch-action:manipulation; }
   button:focus-visible,input:focus-visible,[role="listbox"]:focus-visible,[role="button"]:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
 
   #app {
@@ -46,7 +47,6 @@
     padding:clamp(5px, 0.8vh, 9px) clamp(10px, 1.4vw, 16px);
     border-radius:14px;
     background:linear-gradient(180deg, rgba(18,28,22,.92) 0%, rgba(10,17,13,.92) 100%);
-    backdrop-filter:blur(12px);
     border:1px solid rgba(222,176,86,.28);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 8px 22px rgba(0,0,0,.5);
     position:relative; min-width:0;
@@ -197,7 +197,7 @@
     display:flex; flex-direction:column; align-items:center; gap:clamp(2px, 0.4vh, 4px); text-align:center;
     padding:clamp(4px, 0.7vh, 8px) clamp(5px, 0.8vw, 9px);
     border-radius:clamp(11px, 1.6vh, 16px);
-    background:rgba(10,20,16,.62); backdrop-filter:blur(6px);
+    background:rgba(10,20,16,.84); contain:layout style;
     border:1px solid rgba(255,255,255,.1);
     box-shadow:0 6px 16px rgba(0,0,0,.35);
     transition:all .25s ease;
@@ -211,8 +211,8 @@
     animation:nyalaGiliran 1.8s ease-in-out infinite;
   }
   @keyframes nyalaGiliran {
-    0%,100% { box-shadow:0 0 0 2px var(--mint),0 0 14px rgba(84,233,138,.35); }
-    50% { box-shadow:0 0 0 2.5px var(--mint),0 0 26px rgba(84,233,138,.65); }
+    0%,100% { border-color:var(--mint); }
+    50% { border-color:#a7f3d0; }
   }
   .giliran-tag {
     position:absolute; top:-8px; right:8px;
@@ -473,7 +473,6 @@
     width:fit-content; max-width:100%; margin:0 auto;
     padding:clamp(5px, 0.75vh, 8px) clamp(8px, 1.2vw, 14px);
     background:linear-gradient(180deg, rgba(18,28,22,.95) 0%, rgba(10,16,13,.96) 100%);
-    backdrop-filter:blur(12px);
     border:1px solid rgba(222,176,86,.32); border-radius:16px;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 10px 26px rgba(0,0,0,.62);
   }
@@ -504,8 +503,8 @@
   .btn:disabled { opacity:.28; cursor:default; transform:none; }
   .btn.siap { box-shadow:0 0 0 2px var(--teks),0 0 14px var(--mint); animation:tombolSiap 1.2s ease-in-out infinite; }
   @keyframes tombolSiap {
-    0%,100% { box-shadow:0 0 0 2px var(--teks),0 0 10px var(--mint); }
-    50% { box-shadow:0 0 0 3px var(--teks),0 0 22px var(--mint); }
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:.88; transform:scale(1.03); }
   }
 
   #petunjuk {
@@ -894,9 +893,16 @@ const fmtCard = (cOrId) => { const id = typeof cOrId === 'string' ? cOrId : (cOr
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+let _lastScaleKey = '', _cachedScale = null;
+function setCssVarIfChanged(name, val) {
+  const root = document.documentElement;
+  if (root.style.getPropertyValue(name) !== val) root.style.setProperty(name, val);
+}
 function syncViewportScale() {
   const vw = window.innerWidth || 1024;
   const vh = window.innerHeight || 768;
+  const key = vw + 'x' + vh;
+  if (key === _lastScaleKey && _cachedScale) return _cachedScale;
   const isPortraitMobile = vw <= 640 && vh > 480;
   const byW = vw * (isPortraitMobile ? 0.155 : (vw < 520 ? 0.105 : 0.056));
   const byH = vh * (isPortraitMobile ? 0.092 : (vh < 500 ? 0.082 : 0.078));
@@ -904,10 +910,12 @@ function syncViewportScale() {
   const cw = Math.max(minCw, Math.min(72, Math.min(byW, byH)));
   const hcw = isPortraitMobile ? Math.max(48, Math.min(60, Math.round(vw * 0.145))) : cw;
   const mw = Math.max(isPortraitMobile ? 34 : 23, Math.round(cw * 0.62));
-  document.documentElement.style.setProperty('--cw', cw.toFixed(1) + 'px');
-  document.documentElement.style.setProperty('--hcw', hcw.toFixed(1) + 'px');
-  document.documentElement.style.setProperty('--mw', mw + 'px');
-  return { cw, hcw, mw, vw, vh };
+  setCssVarIfChanged('--cw', cw.toFixed(1) + 'px');
+  setCssVarIfChanged('--hcw', hcw.toFixed(1) + 'px');
+  setCssVarIfChanged('--mw', mw + 'px');
+  _lastScaleKey = key;
+  _cachedScale = { cw, hcw, mw, vw, vh };
+  return _cachedScale;
 }
 
 function getCardMetrics() {
@@ -2221,7 +2229,7 @@ function render() {
       actualHcw = Math.max(38, maxCardForAll);
     }
   }
-  document.documentElement.style.setProperty('--hcw', actualHcw.toFixed(1) + 'px');
+  setCssVarIfChanged('--hcw', actualHcw.toFixed(1) + 'px');
 
   let overlapPx = -(actualHcw * 0.28);
   if (nHand > 1) {
@@ -2309,7 +2317,7 @@ function render() {
     const maxDwByWidth = Math.floor((W - 6 * 18) / 1.1);
     const targetDw = vw <= 640 ? Math.min(54, maxDwByHeight) : Math.min(cw * 0.92, maxDwByHeight);
     const dw = Math.max(34, Math.min(targetDw, maxDwByWidth > 34 ? targetDw : 48));
-    document.documentElement.style.setProperty('--dw', dw.toFixed(1) + 'px');
+    setCssVarIfChanged('--dw', dw.toFixed(1) + 'px');
 
     let dOverlap = 4;
     if (D > 1) {
@@ -2411,6 +2419,45 @@ function render() {
   }
 }
 
+function syncSelectionUI() {
+  // Update hand card highlight without rebuilding DOM/SVGs
+  document.querySelectorAll('#tangan .card').forEach(el => {
+    el.classList.toggle('pilih', sel.has(el.dataset.id));
+  });
+  // Update discard highlight without rebuilding DOM/SVGs
+  const L = (S.discard || []).length;
+  const cutoff = depth ? L - depth : L;
+  document.querySelectorAll('#pusat .ular .card').forEach(el => {
+    const d = +el.dataset.d;
+    const globalIdx = d ? L - d : -1;
+    el.classList.toggle('ambil', !!(depth && globalIdx >= cutoff));
+    el.classList.toggle('pilih-ungu', selectedPurpleId === el.dataset.id);
+  });
+  document.querySelectorAll('#pusat .ular-history-cards .card').forEach(el => {
+    el.classList.toggle('pilih-ungu', selectedPurpleId === el.dataset.id);
+  });
+  // Update meld extend highlights when 1 card is selected
+  const mp = (S.players || [])[S.me];
+  const myMelds = mp ? mp.melds : [];
+  const mine = S.phase === 'play' && S.turn === S.me;
+  const selectedSingleCard = (mine && S.step === 'act' && sel.size === 1) ? S.hand.find(c => c.id === [...sel][0]) : null;
+  document.querySelectorAll('#felt .grup[data-owner][data-meld]').forEach(gEl => {
+    const oIdx = +gEl.dataset.owner, mIdx = +gEl.dataset.meld;
+    const mCards = S.players[oIdx] && S.players[oIdx].melds && S.players[oIdx].melds[mIdx];
+    gEl.classList.toggle('bisa-sambung', !!(selectedSingleCard && mCards && cekBisaSambungMeja(mCards, selectedSingleCard, myMelds)));
+  });
+  // Update Buangan button count & Batal Pilih pill
+  const bBuang = $('bBuang');
+  if (bBuang) bBuang.textContent = depth ? `Buangan (${depth})` : 'Buangan';
+  const bBatal = $('bBatalPilih');
+  if (bBatal) {
+    bBatal.textContent = `Batal (${sel.size})`;
+    bBatal.style.display = sel.size > 0 ? '' : 'none';
+  } else if (sel.size > 0) {
+    render();
+  }
+}
+
 function tarikDariDeck() {
   if (S.phase !== 'play' || S.turn !== S.me || S.step !== 'draw') return;
   const tumpukEl = document.querySelector('#pusat .tumpuk');
@@ -2431,7 +2478,7 @@ $('tangan').addEventListener('click', (e) => {
     sel.has(b.dataset.id) ? sel.delete(b.dataset.id) : sel.add(b.dataset.id);
   }
   bunyi('klik');
-  render();
+  syncSelectionUI();
 });
 
 $('tangan').addEventListener('keydown', (e) => {
@@ -2579,16 +2626,18 @@ $('pusat').addEventListener('click', (e) => {
   if (b.dataset.purple === '1') {
     selectedPurpleId = selectedPurpleId === b.dataset.id ? null : b.dataset.id;
     bunyi('klik');
-    render();
+    syncSelectionUI();
     if (selectedPurpleId) pesan('Kartu ungu dipilih! Klik tombol TUTUP untuk menyelesaikan game.');
     return;
   }
 
   const d = +b.dataset.d; if (!d) return;
   if (d > 7) return pesan('Hanya 7 kartu buangan terakhir yang bisa diambil.');
+  const hadDepth = depth > 0;
   depth = depth === d ? 0 : d;
   bunyi('klik');
-  render();
+  if (hadDepth !== (depth > 0)) render();
+  else syncSelectionUI();
 });
 
 $('felt').addEventListener('click', (e) => {
@@ -3091,7 +3140,7 @@ $('bSuara').onclick = () => {
   $('bSuara').textContent = suaraAktif ? '🔊 Suara' : '🔇 Bisukan';
   if (suaraAktif) bunyi('klik');
 };
-addEventListener('resize', () => render());
+let _resT; addEventListener('resize', () => { clearTimeout(_resT); _resT = setTimeout(render, 80); });
 addEventListener('orientationchange', () => setTimeout(render, 120));
 render();
 </script>
