@@ -981,9 +981,9 @@
     <div class="settings-row">
       <label>Target Menang
         <select id="setTarget">
-          <option value="500">500 Poin (Cepat)</option>
-          <option value="1000" selected>1000 Poin (Standar)</option>
-          <option value="1500">1500 Poin (Panjang)</option>
+          <option value="350">350 Poin (Cepat)</option>
+          <option value="400" selected>400 Poin (Standar)</option>
+          <option value="450">450 Poin (Panjang)</option>
         </select>
       </label>
       <label>Timer Giliran
@@ -1070,7 +1070,7 @@ const INFO_ITEMS = [
   { tag:'aturan', label:'Seri Angka, Seri Raja & Tris (Maks 1 Joker)', detail:'Seri Angka khusus 2–10 satu simbol; Seri Raja khusus J–Q–K satu simbol (As tidak masuk seri). Tris/Four minimal 3 kartu angka sama beda simbol. Maksimal 1 Joker per kombinasi.' },
   { tag:'aturan', label:'Wajib punya Seri sebelum kombinasi dihitung positif', detail:'Seri/Tris/Four yang di tangan maupun di meja tetap dihitung positif (2–10 = +5, J/Q/K = +10, AS = +15) selama punya Seri. Jika tidak punya Seri sama sekali, seluruh kartu dihitung minus.' },
   { tag:'aturan', label:'Nge-toom (+250 flat) vs Tutup Biasa & Tercekih', detail:'Nge-toom (tanpa ambil buangan & belum turun meja) memberi +250 poin flat saja. Tutup Biasa/CEKIH menghitung kombinasi + Kartu Tutupan (2–10 = +50, J/Q/K = +100, AS = +150, Joker = +500). Pemain yang membuang kartu penutup CEKIH terkena penalti minus sebesar Kartu Tutupan.' },
-  { tag:'aturan', label:'Kartu Mati & Overtake Point (±1000 Tamat)', detail:'Kartu kelebihan (> 7) didenda: 2–10 = -50, J/Q/K = -100, AS = -150, Joker = -250. Jika poin lawan yang positif tersalip pemenang ronde, poin lawan di-reset ke 0. Match berakhir saat ada pemain mencapai ±1000 poin.' }
+  { tag:'aturan', label:'Kartu Mati & Overtake Point (Target Skor Tamat)', detail:'Kartu kelebihan (> 7) didenda: 2–10 = -50, J/Q/K = -100, AS = -150, Joker = -250. Jika poin lawan yang positif tersalip pemenang ronde, poin lawan di-reset ke 0. Match berakhir saat ada pemain mencapai target ±350 / ±400 / ±450 poin.' }
 ];
 
 // ---------- Efek Suara Interaksi (Web Audio API) ----------
@@ -2384,7 +2384,7 @@ function gabung(bots) {
   ensureAudio();
   manualLeave = false;
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
-  sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 1000), turnSec:+($('setTimer')?.value || 30) }));
+  sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
 }
 function tutupTopModal() {
   const modal = $('topModal');
@@ -2634,8 +2634,8 @@ function render() {
       <div class="seat-pills">${seatPills}</div>
       <div class="placard-settings">
         <span>🎯 Target: ${S.isHost
-          ? `<select id="hostTarget"><option value="500" ${S.targetScore===500?'selected':''}>500</option><option value="1000" ${(S.targetScore||1000)===1000?'selected':''}>1000</option><option value="1500" ${S.targetScore===1500?'selected':''}>1500</option></select>`
-          : `<b>${S.targetScore || 1000}</b>`} poin</span>
+          ? `<select id="hostTarget"><option value="350" ${S.targetScore===350?'selected':''}>350</option><option value="400" ${(S.targetScore||400)===400?'selected':''}>400</option><option value="450" ${S.targetScore===450?'selected':''}>450</option></select>`
+          : `<b>${S.targetScore || 400}</b>`} poin</span>
         <span>•</span>
         <span>⏱ Timer: ${S.isHost
           ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
@@ -3145,7 +3145,7 @@ $('tangan').addEventListener('touchend', () => {
 
 $('pusat').addEventListener('change', (e) => {
   if (e.target.id === 'hostTarget' || e.target.id === 'hostTimer') {
-    const tVal = +($('hostTarget')?.value || S.targetScore || 1000);
+    const tVal = +($('hostTarget')?.value || S.targetScore || 400);
     const sVal = +($('hostTimer')?.value || ((S.turnMs || 30000) / 1000));
     bunyi('klik');
     kirim({ t: 'room_settings', targetScore: tVal, turnSec: sVal });
