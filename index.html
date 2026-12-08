@@ -316,13 +316,14 @@
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:clamp(4px, 0.65vh, 7px); text-align:center;
   }
-  .deckrow { display:flex; gap:clamp(8px, 1.3vw, 14px); align-items:center; justify-content:center; flex-wrap:nowrap; max-width:100%; flex:0 0 auto; }
-  .tumpuk { position:relative; width:calc(var(--cw)*1.12); height:calc(var(--cw)*1.46); margin-bottom:11px; flex:none; transition:transform .18s cubic-bezier(0.22, 1, 0.36, 1); }
+  .deckrow { order:2; align-self:flex-end; display:flex; gap:6px; align-items:center; justify-content:flex-end; flex-wrap:nowrap; max-width:100%; flex:0 0 auto; margin-top:2px; }
+  .ular-wrap { order:1; }
+  .tumpuk { position:relative; width:calc(var(--mw)*1.18 + 6px); height:calc(var(--mw)*1.55); margin-bottom:10px; flex:none; transition:transform .18s cubic-bezier(0.22, 1, 0.36, 1); }
   .tumpuk.bisa-tarik { cursor:pointer; }
   .tumpuk.bisa-tarik:hover { transform:translateY(-4px) scale(1.04); }
   .tumpuk.bisa-tarik .mb:nth-child(3) { box-shadow:0 0 0 2px var(--mint), 0 5px 14px rgba(84,233,138,.6); }
   .tumpuk.menarik .mb:nth-child(3) { transform:translateY(-10px) rotate(-6deg) scale(1.05); box-shadow:0 10px 20px rgba(0,0,0,.6); }
-  .tumpuk .mb { position:absolute; width:var(--cw); height:calc(var(--cw)*1.42); }
+  .tumpuk .mb { position:absolute; width:calc(var(--mw)*1.08); height:calc(var(--mw)*1.52); }
   .tumpuk .mb:nth-child(1) { left:0; top:4px; } .tumpuk .mb:nth-child(2) { left:3px; top:2px; } .tumpuk .mb:nth-child(3) { left:6px; top:0; }
   .tumpuk b {
     position:absolute; inset:auto -6px -16px -6px; font-size:clamp(.6rem, 1.2vh, .72rem); font-weight:bold;
@@ -751,13 +752,14 @@
     .meld-row { max-height:36px; gap:3px; }
     .meld-row .card.mini { width:22px; height:31px; }
     .meld-row .grup .card + .card { margin-left:-6px; }
-    .deckrow { gap:8px; }
-    .tumpuk { width:44px; height:58px; margin-bottom:8px; }
-    .tumpuk .mb { width:38px; height:54px; }
-    .tumpuk b { font-size:.58rem; bottom:-12px; }
-    .kartu-mati-box { padding:3px 6px; }
-    .kartu-mati-row { min-height:32px; }
-    .kartu-mati-row .card.mini { width:22px; height:31px; }
+    .deckrow { gap:5px; }
+    .tumpuk { width:36px; height:48px; margin-bottom:9px; }
+    .tumpuk .mb { width:32px; height:44px; }
+    .tumpuk b { font-size:.54rem; bottom:-11px; padding:0 4px; }
+    .kartu-mati-box { padding:2px 6px; border-radius:8px; }
+    .kartu-mati-header { font-size:.54rem; }
+    .kartu-mati-row { min-height:28px; }
+    .kartu-mati-row .card.mini { width:20px; height:28px; }
     .ular-wrap { padding:4px 5px; }
     .ular-history-bar { padding:2px 5px; margin-bottom:3px; }
     .ular-history-cards .card { width:22px; height:31px; }
@@ -2297,7 +2299,7 @@ function render() {
         </div>`
       : '';
 
-    const deckH = (document.querySelector('#pusat .deckrow')?.offsetHeight || (vw <= 640 ? 74 : 96));
+    const deckH = (document.querySelector('#pusat .deckrow')?.offsetHeight || (vw <= 640 ? 58 : 72));
     const headH = 24;
     const histH = historyCards.length ? (mw * 0.92 * 1.42 + 14) : 0;
     const availH = Math.max(64, pusatH - deckH - headH - histH - 22);
