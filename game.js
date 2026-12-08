@@ -435,9 +435,7 @@ function evaluatePlayerStatus(room, pIdx) {
 
 function validHandForDiscardTake(handCards) {
   const nonJk = handCards.filter((c) => c.rank !== 0);
-  const jk = handCards.length - nonJk.length;
-  if (nonJk.length < 1) return false;
-  if (jk > 0 && nonJk.length < 2) return false;
+  if (nonJk.length < 2) return false;
   return true;
 }
 
@@ -640,16 +638,7 @@ function findBotTake(hand, discard, playerHasSeri) {
       }
     }
 
-    if (above.length > 0) {
-      for (let i = 0; i < hand.length; i++) {
-        const single = [hand[i]];
-        if (!validHandForDiscardTake(single)) continue;
-        const res = resolveTakeMeld(target, single, above, playerHasSeri, null);
-        if (res && (res.isSeri || playerHasSeri)) {
-          return { depth: d, usedHandIds: single.map((c) => c.id), res };
-        }
-      }
-    }
+
   }
   return null;
 }

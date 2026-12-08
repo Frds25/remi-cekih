@@ -95,7 +95,8 @@ function broadcast(room) {
         cekih: pl.cekih,
         deadPenalty: pl.deadPenalty || 0,
         micOn: !!pl.micOn,
-        isBot: pl.isBot
+        isBot: pl.isBot,
+        openHand: (room.phase === 'round_end' || room.phase === 'match_end') ? pl.hand : null
       }))
     };
     p.ws.send(JSON.stringify(payload));
@@ -355,7 +356,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     if (rooms.has(room.code) && room.phase === 'round_end') {
       startRound(room, nextStarter);
     }
-  }, 5500);
+  }, 14500);
 }
 
 function tryBotClose(room, cur, pIdx) {
@@ -720,7 +721,7 @@ function handleMessage(ws, raw) {
       return err(p, 'Kartu tangan tidak ditemukan.');
     }
     if (!game.validHandForDiscardTake(hand)) {
-      return err(p, 'Mengambil kartu buangan dengan Joker minimal harus memakai 2 kartu biasa + 1 Joker di tangan.');
+      return err(p, 'Mengambil kartu buangan minimal harus memakai 2 kartu biasa dari tangan.');
     }
 
     const previewTaken = room.discard.slice(room.discard.length - depth);

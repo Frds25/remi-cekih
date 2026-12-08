@@ -457,7 +457,7 @@
   .btn-mini:hover { background:rgba(255,255,255,.18); }
   .btn-mini.emas { background:var(--emas); border-color:var(--emas); color:#16120a; }
   .round-progress { width:100%; height:4px; border-radius:999px; background:rgba(255,255,255,.1); overflow:hidden; margin-top:2px; }
-  .round-progress i { display:block; height:100%; width:100%; background:linear-gradient(90deg, var(--mint), var(--emas)); animation:roundCount 5.5s linear forwards; }
+  .round-progress i { display:block; height:100%; width:100%; background:linear-gradient(90deg, var(--mint), var(--emas)); animation:roundCount 4.5s linear forwards; }
   @keyframes roundCount { from { width:100%; } to { width:0%; } }
   #tangan .card.gap { margin-left:var(--gap) !important; }
 
@@ -991,7 +991,7 @@ initListbox();
 // ---------- Logika Lokal, Prioritas Seri & Susunan ----------
 let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer, autoDir = 'seri', manualOrder = [], dragId = null, dropPlan = null;
 let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, myPendingDiscard = null, myPendingMelds = [];
-let sessionInfo = null, manualLeave = false, hasilDismissedRound = 0;
+let sessionInfo = null, manualLeave = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null;
 const hiddenHandIds = new Set();
 let hideAllHandsForDeal = false;
 const SO = { S:0, H:1, D:2, C:3 };
@@ -1058,9 +1058,7 @@ function isSeriLokal(cards) {
 
 function validHandForDiscardTakeLokal(handCards) {
   const nonJk = handCards.filter(c => c.rank !== 0);
-  const jk = handCards.length - nonJk.length;
-  if (nonJk.length < 1) return false;
-  if (jk > 0 && nonJk.length < 2) return false;
+  if (nonJk.length < 2) return false;
   return true;
 }
 
@@ -1472,20 +1470,68 @@ function animasiTutupKartu(cardObj, winnerIdx) {
   const { cw, ch } = getCardMetrics();
   const fromEl = winnerIdx != null ? getSeatEl(winnerIdx) : $('saya');
   const fromPt = pusatRect(fromEl, cw, ch);
-  const feltPt = pusatRect($('felt'), cw, ch);
-  const toPt = { x: feltPt.x, y: feltPt.y + 14 };
+  const discardTarget = document.querySelector('#pusat .ular') || document.querySelector('#pusat .ular-wrap') || $('pusat');
+  const toPt = pusatRect(discardTarget, cw, ch);
 
-  terbangKartu(null, fromPt, toPt, {
-    duration: 640,
-    rot0: -20,
-    rot1: 3,
-    scale0: 0.88,
-    scale1: 1.16,
-    arc: 46,
-    flipToCard: cardObj,
-    highlight: true,
-    holdMs: 2200
-  });
+  const el = document.createElement('div');
+  el.className = 'kartu-anim tutup-highlight';
+  el.style.width = `${cw}px`;
+  el.style.height = `${ch}px`;
+  el.style.transform = `translate3d(${fromPt.x}px, ${fromPt.y}px, 0) rotate(-16deg) scale(0.9)`;
+
+  const inner = document.createElement('div');
+  inner.className = 'kartu-inner';
+  inner.style.transform = 'rotateY(180deg)';
+
+  const backFace = document.createElement('div');
+  backFace.className = 'kartu-sisi belakang';
+  const frontFace = document.createElement('div');
+  frontFace.className = 'kartu-sisi depan';
+  frontFace.innerHTML = art(cardObj);
+
+  inner.appendChild(backFace);
+  inner.appendChild(frontFace);
+  el.appendChild(inner);
+  $('terbangLayer').appendChild(el);
+
+  const dur = 620;
+  const t0 = performance.now();
+  function stepFly(now) {
+    const raw = Math.min(1, (now - t0) / dur);
+    const posE = easeOutQuint(raw);
+    const x = fromPt.x + (toPt.x - fromPt.x) * posE;
+    const y = fromPt.y + (toPt.y - fromPt.y) * posE - Math.sin(raw * Math.PI) * 44;
+    const rot = -16 + 19 * posE;
+    const sc = 0.9 + 0.32 * posE;
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+    if (raw < 1) {
+      requestAnimationFrame(stepFly);
+    } else {
+      setTimeout(() => {
+        const flipT0 = performance.now();
+        const flipDur = 520;
+        function stepFlip(nowF) {
+          const rF = Math.min(1, (nowF - flipT0) / flipDur);
+          const eF = easeInOutCubic(rF);
+          const deg = 180 - eF * 180;
+          const liftScale = 1.22 + Math.sin(rF * Math.PI) * 0.14;
+          el.style.transform = `translate3d(${toPt.x.toFixed(1)}px, ${toPt.y.toFixed(1)}px, 0) rotate(3deg) scale(${liftScale.toFixed(3)})`;
+          inner.style.transform = `rotateY(${deg.toFixed(1)}deg)`;
+          if (rF < 1) {
+            requestAnimationFrame(stepFlip);
+          } else {
+            setTimeout(() => {
+              el.style.transition = 'opacity .3s ease';
+              el.style.opacity = '0';
+              setTimeout(() => el.remove(), 310);
+            }, 1200);
+          }
+        }
+        requestAnimationFrame(stepFlip);
+      }, 1200);
+    }
+  }
+  requestAnimationFrame(stepFly);
   bunyi('tutup');
 }
 
@@ -1784,6 +1830,8 @@ function sambungWS(onOpenFn) {
 
       let extraDealCard = null;
       if (roundChanged) {
+        clearTimeout(revealTimer);
+        clearInterval(revealInterval);
         tutupModalHasil();
         hasilDismissedRound = 0;
         $('terbangLayer').innerHTML = '';
@@ -1936,8 +1984,31 @@ function sambungWS(onOpenFn) {
           tampilBanner(S.log);
         }
 
-        if ((S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
-          tampilModalHasil();
+        if (wasPlay && (S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
+          clearTimeout(revealTimer);
+          clearInterval(revealInterval);
+          let sisaDtk = 10;
+          const updateRevealMsg = () => {
+            $('petunjuk').innerHTML = `<span style="color:var(--emas);font-weight:bold">Membuka seluruh kartu pemain... Perhitungan skor dalam ${sisaDtk} dtk</span> <button type="button" class="btn-mini emas" id="bLihatSkorNow">Lihat Skor Sekarang</button>`;
+            const btnSkip = $('bLihatSkorNow');
+            if (btnSkip) btnSkip.onclick = () => {
+              clearTimeout(revealTimer);
+              clearInterval(revealInterval);
+              tampilModalHasil();
+            };
+          };
+          updateRevealMsg();
+          revealInterval = setInterval(() => {
+            sisaDtk--;
+            if (sisaDtk > 0) updateRevealMsg();
+            else clearInterval(revealInterval);
+          }, 1000);
+          revealTimer = setTimeout(() => {
+            clearInterval(revealInterval);
+            if ((S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
+              tampilModalHasil();
+            }
+          }, 10000);
         }
       });
     }
@@ -1999,7 +2070,9 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
   const cekihUI = (p.cekih || micBadge) ? `<div class="status-row">${p.cekih ? '<span class="badge">CEKIH!</span><span class="tutupan-slot" title="Kartu Tutupan"></span>' : ''}${micBadge}</div>` : '';
   return `${turnBadge}<div class="seat-ident"><div class="avatar" style="background:${PAL[i]}">${esc([...p.name.replace(/^Bot /, '')][0] || '?')}</div>
     <div><div class="nama">${esc(p.name)}</div><div class="skor">${p.score} • ${p.n} kartu${p.deadPenalty ? ` • mati -${p.deadPenalty}` : ''}</div></div>${cekihUI}</div>
-    <div class="kipas">${'<i class="mb"></i>'.repeat(Math.min(p.n, 8))}</div>
+    <div class="kipas">${Array.isArray(p.openHand) && p.openHand.length
+      ? p.openHand.map(c => face(c, 'mini')).join('')
+      : (Array.isArray(p.openHand) ? '<span class="kecil" style="opacity:.7">Tutup</span>' : '<i class="mb"></i>'.repeat(Math.min(p.n, 8)))}</div>
     <div class="meld-row">${p.melds.map((m, idx) => gruppHTML(m, idx, i, selectedCard, myMelds)).join('')}</div>
     ${p.melds.length ? `<button type="button" class="btn-mini" data-inspek-seat="${i}" title="Lihat jelas kartu turun ${esc(p.name)}">🔍 Lihat Turun</button>` : ''}`;
 }
@@ -2505,7 +2578,7 @@ function cariOpsiAmbilBuangan(depthVal, preferredIds) {
     const n = poolCards.length;
     const maxPick = Math.min(8, n);
     function genHand(start, chosen) {
-      if (chosen.length >= 1 && chosen.length <= maxPick) {
+      if (chosen.length >= 2 && chosen.length <= maxPick) {
         if (validHandForDiscardTakeLokal(chosen)) {
           for (const abSub of aboveSubsets) {
             const meld = [target, ...chosen, ...abSub];
@@ -2617,8 +2690,8 @@ function bukaModalAmbil(depthVal, preferredIds) {
   const { options } = cariOpsiAmbilBuangan(depthVal, preferredIds);
   if (!options.length) {
     const prefCards = S.hand.filter(c => preferredIds.includes(c.id));
-    if (prefCards.some(c => c.rank === 0) && prefCards.filter(c => c.rank !== 0).length < 2) {
-      return pesan('Mengambil kartu buangan dengan Joker minimal harus memakai 2 kartu biasa + 1 Joker di tangan.');
+    if (prefCards.length > 0 && prefCards.filter(c => c.rank !== 0).length < 2) {
+      return pesan('Mengambil kartu buangan minimal harus memakai 2 kartu biasa dari tangan.');
     }
     return pesan('Kartu buangan tersebut tidak membentuk kombinasi sah (Seri/Tris) dengan kartu di tangan.');
   }
