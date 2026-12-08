@@ -22,6 +22,7 @@ function createPlayer(ws, name, isBot = false) {
     cekih: false,
     deadPenalty: 0,
     micOn: false,
+    ready: !!isBot,
     isBot
   };
 }
@@ -95,6 +96,7 @@ function broadcast(room) {
         cekih: pl.cekih,
         deadPenalty: pl.deadPenalty || 0,
         micOn: !!pl.micOn,
+        ready: !!pl.ready,
         isBot: pl.isBot,
         openHand: (room.phase === 'round_end' || room.phase === 'match_end') ? pl.hand : null
       }))
@@ -591,7 +593,9 @@ function handleMessage(ws, raw) {
       }
       startRound(room, 0);
     } else if (room.players.length === 4) {
-      startRound(room, 0);
+      room.log = `${name} bergabung (4/4). Klik SIAP untuk memulai ronde!`;
+      broadcast(room);
+      broadcastNotice(room, `${name} bergabung! Menunggu semua pemain klik SIAP.`);
     } else {
       room.log = `${name} bergabung ke meja (${room.players.length}/4).`;
       broadcast(room);
@@ -653,12 +657,32 @@ function handleMessage(ws, raw) {
     return;
   }
 
+  if (m.t === 'ready') {
+    if (room.phase !== 'lobby') return;
+    p.ready = typeof m.ready === 'boolean' ? m.ready : !p.ready;
+    if (room.players.length === 4 && room.players.every((pl) => pl.ready)) {
+      startRound(room, 0);
+    } else {
+      const readyCount = room.players.filter((pl) => pl.ready).length;
+      room.log = `${p.name} ${p.ready ? 'SIAP bermain' : 'membatalkan siap'} (${readyCount}/4 siap).`;
+      broadcast(room);
+    }
+    return;
+  }
+
   if (m.t === 'fill') {
     if (room.phase !== 'lobby') return;
+    p.ready = true;
     while (room.players.length < 4) {
       room.players.push(createPlayer(null, `Bot ${room.players.length}`, true));
     }
-    startRound(room, 0);
+    if (room.players.every((pl) => pl.ready)) {
+      startRound(room, 0);
+    } else {
+      const readyCount = room.players.filter((pl) => pl.ready).length;
+      room.log = `Kursi kosong diisi Bot (${readyCount}/4 siap). Menunggu pemain lain klik SIAP.`;
+      broadcast(room);
+    }
     return;
   }
 
