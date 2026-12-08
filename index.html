@@ -2201,13 +2201,17 @@ function sambungWS(onOpenFn) {
   };
 }
 
+let _inviteRoom = '';
 try {
   const savedNama = localStorage.getItem('remi_nama');
   if (savedNama && !$('nama').value) $('nama').value = savedNama;
 } catch {}
 try {
   const urlRoom = new URLSearchParams(location.search).get('room');
-  if (urlRoom) $('kode').value = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'MEJA1';
+  if (urlRoom) {
+    _inviteRoom = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (_inviteRoom) $('kode').value = _inviteRoom;
+  }
 } catch {}
 
 function gabung(bots) {
@@ -2241,6 +2245,16 @@ $('bAturanLobby').onclick = (e) => {
 };
 $('gabung').addEventListener('submit', (e) => { e.preventDefault(); gabung(false); });
 $('bBot').onclick = () => gabung(true);
+if (_inviteRoom) {
+  if ($('nama').value.trim()) {
+    setTimeout(() => gabung(false), 120);
+  } else {
+    $('tabOnline').click();
+    const badge = document.querySelector('#masuk .lobby-badge');
+    if (badge) badge.textContent = `UNDANGAN MEJA • ${_inviteRoom}`;
+    $('nama').focus();
+  }
+}
 $('bKeluar').onclick = () => { bunyi('klik'); keluarKeLobi(); };
 
 function cekBisaSambungMeja(meldCards, selectedCard, playerMelds) {
@@ -2368,9 +2382,15 @@ function render() {
   const purpleSet = new Set(S.purpleIds || []);
 
   if (lobby) {
-    const seatPills = [0, 1, 2, 3].map((idx) => P[idx]
-      ? `<span class="seat-pill ok">✓ ${esc(P[idx].name)}</span>`
-      : `<span class="seat-pill">Kursi ${idx + 1} kosong</span>`).join('');
+    const readyCount = P.filter(pl => pl.ready).length;
+    const amReady = !!(mp && mp.ready);
+    const seatPills = [0, 1, 2, 3].map((idx) => {
+      const pl = P[idx];
+      if (!pl) return `<span class="seat-pill">Kursi ${idx + 1} kosong</span>`;
+      return pl.ready
+        ? `<span class="seat-pill ok">✓ ${esc(pl.name)} (Siap)</span>`
+        : `<span class="seat-pill" style="border-color:rgba(222,176,86,.5);color:var(--emas)">⏳ ${esc(pl.name)}</span>`;
+    }).join('');
     $('pusat').innerHTML = `<div class="lobby-placard">
       <div class="kecil">Kode Meja Online</div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center">
@@ -2378,8 +2398,11 @@ function render() {
         <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button> <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link Undangan</button>
       </div>
       <div class="seat-pills">${seatPills}</div>
-      <div class="kecil">Bagikan kode ini ke temanmu (${P.length}/4 pemain siap)</div>
-      ${P.length ? '<button class="btn utama" id="bIsi">Isi Kursi Kosong dengan Bot &amp; Mulai</button>' : ''}
+      <div class="kecil">${P.length}/4 pemain di meja • ${readyCount}/4 sudah Siap</div>
+      ${P.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Klik untuk Batal)' : '✓ Konfirmasi Siap'}</button>
+        ${P.length < 4 ? '<button type="button" class="btn" id="bIsi">Isi Kursi Kosong dgn Bot</button>' : ''}
+      </div>` : ''}
     </div>`;
   } else {
     const L = S.discard.length, idx = depth ? L - depth : L;
@@ -2907,6 +2930,7 @@ $('pusat').addEventListener('click', (e) => {
       return bukaInspekBuangan();
     }
   }
+  if (e.target.closest('#bSiapLobby')) { bunyi('klik'); return kirim({ t:'ready' }); }
   if (e.target.closest('#bIsi')) { bunyi('klik'); return kirim({ t:'fill' }); }
   if (e.target.closest('.tumpuk')) { tarikDariDeck(); return; }
   const b = e.target.closest('.card'); if (!b || b.closest('.kartu-mati-box')) return;
