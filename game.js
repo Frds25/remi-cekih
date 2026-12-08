@@ -575,9 +575,10 @@ function scoreHandAndTable(pl, allowNoSeri = false) {
   };
 }
 
-function matchEnd(scores) {
+function matchEnd(scores, targetScore = 1000) {
   if (!Array.isArray(scores) || !scores.length) return null;
-  if (!scores.some((s) => s >= 1000 || s <= -1000)) return null;
+  const target = [500, 1000, 1500].includes(Number(targetScore)) ? Number(targetScore) : 1000;
+  if (!scores.some((s) => s >= target || s <= -target)) return null;
   return { champion: scores.indexOf(Math.max(...scores)) };
 }
 
