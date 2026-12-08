@@ -1459,13 +1459,17 @@ const PIPS = {2:[[50,30],[50,110]],3:[[50,30],[50,70],[50,110]],4:[[33,30],[67,3
   8:[[33,30],[67,30],[50,50],[33,70],[67,70],[50,90],[33,110],[67,110]],9:[[33,30],[67,30],[33,57],[67,57],[50,70],[33,83],[67,83],[33,110],[67,110]],
   10:[[33,30],[67,30],[50,43],[33,57],[67,57],[33,83],[67,83],[50,97],[33,110],[67,110]]};
 const tx = (x, y, z, txt, ex = '') => `<text x="${x}" y="${y}" font-size="${z}" text-anchor="middle" dominant-baseline="central" ${ex}>${txt}</text>`;
+const _artCache = new Map();
 function art(c) {
-  if (c.hidden) return '';
+  if (!c || c.hidden) return '';
+  if (c.id && _artCache.has(c.id)) return _artCache.get(c.id);
   if (c.rank === 0) {
     const k = `<text x="15" y="22" font-size="18" fill="#b3262e" text-anchor="middle">★</text>`;
-    return `<svg viewBox="0 0 100 140"><rect x="5" y="5" width="90" height="130" rx="6" fill="#fff8e6" stroke="#b3262e" stroke-width="2"/>${k}<g transform="rotate(180 50 70)">${k}</g>
+    const jkSvg = `<svg viewBox="0 0 100 140"><rect x="5" y="5" width="90" height="130" rx="6" fill="#fff8e6" stroke="#b3262e" stroke-width="2"/>${k}<g transform="rotate(180 50 70)">${k}</g>
       <path d="M50 28 L58 52 L84 52 L63 67 L71 92 L50 77 L29 92 L37 67 L16 52 L42 52 Z" fill="#b3262e"/><circle cx="50" cy="62" r="7" fill="#d9a441"/>
       ${tx(50,112,13,'JOKER','font-family="Georgia,serif" font-weight="bold" fill="#1d2326" letter-spacing="2"')}</svg>`;
+    if (c.id) _artCache.set(c.id, jkSvg);
+    return jkSvg;
   }
   const col = c.suit === 'H' || c.suit === 'D' ? '#c0272d' : '#1d2326', g = SIM[c.suit], r = LBL(c.rank);
   const idx = tx(18, 21, r.length > 1 ? 21 : 25, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + tx(18, 43, 22, g, `fill="${col}"`);
@@ -1477,7 +1481,9 @@ function art(c) {
     const half = `${crown}<circle cx="50" cy="52" r="8" fill="#f2d4b0" stroke="#7a5a3a"/><path d="M32 70 Q34 60 50 60 Q66 60 68 70 Z" fill="${col}"/>${tx(66, 30, 11, g, `fill="${col}"`)}`;
     body = `<rect x="24" y="22" width="52" height="96" rx="3" fill="#fdf3d8" stroke="${col}" stroke-width="1.5"/>${half}<g transform="rotate(180 50 70)">${half}</g>`;
   } else body = PIPS[c.rank].map(([x, y]) => tx(x, y, 25, g, `fill="${col}"` + (y > 70 ? ` transform="rotate(180 ${x} ${y})"` : ''))).join('');
-  return `<svg viewBox="0 0 100 140">${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
+  const svg = `<svg viewBox="0 0 100 140">${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
+  if (c.id) _artCache.set(c.id, svg);
+  return svg;
 }
 const face = (c, x = '', ex = '') => `<div role="button" tabindex="0" class="card ${c.hidden ? 'tertutup-overflow ' : ''}${x}" data-id="${c.id}" ${ex}>${art(c)}</div>`;
 const kirim = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
@@ -1768,7 +1774,8 @@ function ensureVoiceMeterRunning() {
     let changed = false;
     const checkAnalyser = (analyser, idx) => {
       if (!analyser) return false;
-      const data = new Uint8Array(analyser.frequencyBinCount);
+      if (!window._vBuf || window._vBuf.length !== analyser.frequencyBinCount) window._vBuf = new Uint8Array(analyser.frequencyBinCount);
+      const data = window._vBuf;
       analyser.getByteFrequencyData(data);
       let sum = 0;
       for (let i = 0; i < data.length; i++) sum += data[i];
@@ -2409,6 +2416,15 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
     ${p.melds.length ? `<button type="button" class="btn-mini" data-inspek-seat="${i}" title="Lihat jelas kartu turun ${esc(p.name)}">🔍 Lihat Turun</button>` : ''}`;
 }
 
+const _lastHtml = new WeakMap();
+function setHtmlIfChanged(el, html) {
+  if (!el) return false;
+  if (_lastHtml.get(el) === html) return false;
+  _lastHtml.set(el, html);
+  el.innerHTML = html;
+  return true;
+}
+
 function render() {
   const { cw, hcw, mw, vw, vh } = syncViewportScale();
   const ch = cw * 1.42;
@@ -2421,13 +2437,13 @@ function render() {
   const selectedSingleCard = (mine && S.step === 'act' && sel.size === 1) ? S.hand.find(c => c.id === [...sel][0]) : null;
 
   $('log').textContent = S.code ? `Meja ${S.code} • Ronde ${S.round || 0} — ${S.log}` : S.log;
-  $('skor').innerHTML = P.map((p, i) => `<span class="chip ${play && S.turn===i ? 'giliran' : ''}"><i class="dot" style="background:${PAL[i]}"></i>${esc(p.name)} <b>${p.score}</b></span>`).join('');
+  setHtmlIfChanged($('skor'), P.map((p, i) => `<span class="chip ${play && S.turn===i ? 'giliran' : ''}"><i class="dot" style="background:${PAL[i]}"></i>${esc(p.name)} <b>${p.score}</b></span>`).join(''));
 
   for (let i = 0; i < 4; i++) {
     const rel = (i - me + 4) % 4; if (!rel) continue;
     const el = $('seat' + rel);
     const isTurn = play && S.turn === i;
-    el.innerHTML = kursi(P[i], i, isTurn, selectedSingleCard, myMelds);
+    setHtmlIfChanged(el, kursi(P[i], i, isTurn, selectedSingleCard, myMelds));
     el.classList.toggle('giliran', isTurn);
   }
   $('saya').classList.toggle('giliran', mine);
@@ -2444,7 +2460,7 @@ function render() {
     : '<div class="avatar kosong">+</div><div class="nama">Kamu</div>';
   const bBatal = $('bBatalPilih');
   if (bBatal) bBatal.onclick = () => { sel.clear(); bunyi('klik'); render(); };
-  $('melds').innerHTML = mp ? mp.melds.map((m, i) => gruppHTML(m, i, me, selectedSingleCard, myMelds)).join('') : '';
+  setHtmlIfChanged($('melds'), mp ? mp.melds.map((m, i) => gruppHTML(m, i, me, selectedSingleCard, myMelds)).join('') : '');
 
   const handSorted = urutan(S.hand);
   const { tags: grupTags, gaps, nearIdx, hasSeri, netScore } = hitungEstimasiTangan(handSorted, myMelds);
@@ -3524,13 +3540,21 @@ $('bCekih').onclick = () => {
   kirim({ t:'cekih', id: chosenId });
 };
 
+let _lastDtk = -1, _lastBarPct = -1;
 setInterval(() => {
   const sisa = S.deadline && S.phase === 'play' ? Math.max(0, S.deadline - Date.now()) : 0;
   const dtk = sisa ? Math.ceil(sisa / 1000) : 0;
-  const wEl = $('waktu');
-  wEl.textContent = dtk ? `${dtk} dtk` : '';
-  wEl.classList.toggle('kritis', dtk > 0 && dtk <= 8);
-  $('bar').firstElementChild.style.width = sisa ? (sisa / (S.turnMs || TURN_MS) * 100) + '%' : '0';
+  if (dtk !== _lastDtk) {
+    _lastDtk = dtk;
+    const wEl = $('waktu');
+    wEl.textContent = dtk ? `${dtk} dtk` : '';
+    wEl.classList.toggle('kritis', dtk > 0 && dtk <= 8);
+  }
+  const pct = sisa ? Math.round(sisa / (S.turnMs || TURN_MS) * 1000) / 10 : 0;
+  if (pct !== _lastBarPct) {
+    _lastBarPct = pct;
+    $('bar').firstElementChild.style.width = pct ? pct + '%' : '0';
+  }
 }, 250);
 
 $('bUrut').onclick = () => {
