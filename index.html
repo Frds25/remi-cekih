@@ -13,6 +13,7 @@
     --mint:#52e390; --cyan:#38bdf8; --ungu:#a855f7;
     --cw:clamp(32px, min(5.6vw, 7.6vh), 68px);
     --hcw:var(--cw);
+    --dw:var(--cw);
     --mw:calc(var(--cw) * 0.56);
   }
   * { box-sizing:border-box; }
@@ -647,7 +648,7 @@
   }
   .ular-history-cards .card + .card { margin-left:calc(var(--mw) * -0.36); }
   .ular { position:relative; width:100%; flex:0 0 auto; }
-  .ular .card { position:absolute; margin:0 !important; cursor:pointer; transition:left .24s ease, top .24s ease, transform .18s ease; }
+  .ular .card { position:absolute; width:var(--dw); height:calc(var(--dw)*1.42); margin:0 !important; cursor:pointer; transition:left .24s ease, top .24s ease, transform .18s ease; }
   .ular .card.lama { filter:brightness(.82); }
   .ular .card.baru { box-shadow:0 0 0 2px rgba(217,164,65,.75), 0 3px 8px rgba(0,0,0,.55); }
   .ular .card.baru::after { content:''; position:absolute; top:2px; right:2px; width:9px; height:9px; border-radius:50%; background:var(--emas); border:1.5px solid var(--kertas); }
@@ -735,7 +736,9 @@
     .nama { font-size:.72rem; }
     .skor { font-size:.66rem; padding:1px 5px; }
     .kipas { min-height:24px; }
-    .meld-row { max-height:66px; }
+    .meld-row { max-height:60px; }
+    .tumpuk { width:50px; height:66px; margin-bottom:10px; }
+    .tumpuk .mb { width:44px; height:62px; }
     .saya-kepala .avatar { display:none; }
     #saya { padding:6px 6px; border-radius:14px; }
     #tangan { padding:12px 4px 4px; min-height:calc(var(--hcw)*1.42 + 16px); }
@@ -2228,13 +2231,21 @@ function render() {
     </div>`;
   } else {
     const L = S.discard.length, idx = depth ? L - depth : L;
-    const W = Math.max(140, ($('pusat').clientWidth || vw * 0.62) - 18);
+    const pusatEl = $('pusat');
+    const pusatW = pusatEl.clientWidth || (vw <= 640 ? vw - 24 : vw * 0.62);
+    const pusatH = pusatEl.clientHeight || (vh * 0.36);
+    const W = Math.max(140, pusatW - 22);
 
     const splitHistory = L > 14;
     const activeStart = splitHistory ? Math.max(0, L - 7) : 0;
     const historyCards = splitHistory ? S.discard.slice(0, activeStart) : [];
     const displayCards = S.discard.slice(activeStart);
     const D = displayCards.length;
+
+    const deckH = (document.querySelector('#pusat .deckrow')?.offsetHeight || (vw <= 640 ? 78 : 96));
+    const headH = 22;
+    const histH = historyCards.length ? (mw * 0.92 * 1.42 + 12) : 0;
+    const availH = Math.max(66, pusatH - deckH - headH - histH - 18);
 
     const historyHTML = historyCards.length
       ? `<div class="ular-history-bar" title="Riwayat buangan lama (tidak dapat diambil)">
@@ -2251,19 +2262,36 @@ function render() {
         </div>`
       : '';
 
-    const minStepX = Math.max(24, cw * 0.56);
-    let per = Math.max(1, D), st = cw;
-    for (let rows = 1; rows <= 4; rows++) {
-      per = Math.max(1, Math.ceil(D / rows));
-      st = per > 1 ? (W - cw) / (per - 1) : cw;
-      if (st >= minStepX) break;
+    let dw = Math.min(cw, Math.floor((availH - 10) / 1.42));
+    dw = Math.max(28, dw);
+    let dh = dw * 1.42;
+    let minStepX = Math.max(20, dw * 0.54);
+    let per = Math.max(1, D), st = dw, rowsUsed = 1;
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+      for (let rows = 1; rows <= 4; rows++) {
+        per = Math.max(1, Math.ceil(D / rows));
+        st = per > 1 ? (W - dw) / (per - 1) : dw;
+        if (st >= minStepX) break;
+      }
+      rowsUsed = Math.max(1, Math.ceil(D / per));
+      const maxDhForRows = rowsUsed > 1 ? (availH - 10) / (1 + (rowsUsed - 1) * 0.52) : (availH - 10);
+      const fitDw = Math.max(26, Math.min(cw, Math.floor(maxDhForRows / 1.42)));
+      if (fitDw >= dw - 1) break;
+      dw = fitDw;
+      dh = dw * 1.42;
+      minStepX = Math.max(19, dw * 0.54);
     }
-    st = Math.min(st, cw * 0.88);
-    const rowsUsed = Math.max(1, Math.ceil(D / per));
-    const vs = rowsUsed > 1 ? Math.max(ch * 0.48, Math.min(ch * 0.72, 46)) : 0;
-    const ularH = (rowsUsed - 1) * vs + ch + 8;
-    const rowWidth = (Math.min(D, per) - 1) * st + cw;
-    const x0 = Math.max(2, (W - rowWidth) / 2);
+
+    document.documentElement.style.setProperty('--dw', dw.toFixed(1) + 'px');
+    st = Math.min(st, dw * 0.88);
+    if (per > 1 && (per - 1) * st + dw > W) {
+      st = Math.max(16, (W - dw) / (per - 1));
+    }
+    const vs = rowsUsed > 1 ? Math.max(dh * 0.46, Math.min(dh * 0.68, (availH - dh - 8) / (rowsUsed - 1))) : 0;
+    const ularH = (rowsUsed - 1) * vs + dh + 10;
+    const rowWidth = (Math.min(D, per) - 1) * st + dw;
+    const x0 = Math.max(0, (W - rowWidth) / 2);
 
     const ular = displayCards.map((c, j) => {
       const globalIdx = activeStart + j;
