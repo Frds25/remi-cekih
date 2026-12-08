@@ -710,19 +710,19 @@
   @media (max-width:640px) {
     .brand-sub { display:none; }
     .sep { display:none; }
-    #app { padding:5px 6px; gap:4px; }
-    header { padding:6px 9px; gap:5px 8px; border-radius:11px; flex-wrap:wrap; }
+    #app { padding:4px 5px; gap:3px; }
+    header { padding:5px 8px; gap:4px 6px; border-radius:10px; flex-wrap:wrap; }
     .brand { order:1; }
     .kanan-atas { order:2; margin-left:auto; }
-    #log { order:3; flex:1 0 100%; font-size:.76rem; padding:4px 8px; -webkit-line-clamp:2; }
-    h1 { font-size:1rem; }
-    #skor { justify-content:flex-start; padding:0 2px; }
-    .chip { font-size:.74rem; padding:3px 9px; }
+    #log { order:3; flex:1 0 100%; font-size:.73rem; padding:3px 7px; -webkit-line-clamp:1; }
+    h1 { font-size:.96rem; }
+    #skor { justify-content:flex-start; padding:0 2px; gap:4px; }
+    .chip { font-size:.7rem; padding:2px 7px; }
     #felt {
-      padding:7px 7px;
-      gap:6px 5px;
-      border-width:5px;
-      border-radius:20px;
+      padding:6px 6px;
+      gap:4px 4px;
+      border-width:4px;
+      border-radius:18px;
       grid-template-columns:repeat(3, minmax(0, 1fr));
       grid-template-rows:auto minmax(0, 1fr) auto;
       grid-template-areas:
@@ -730,42 +730,55 @@
         "pusat pusat pusat"
         "saya saya saya";
     }
-    #felt::after { inset:5px; border-radius:14px; }
+    #felt::after { inset:4px; border-radius:13px; }
     #seat1, #seat2, #seat3 {
-      align-self:stretch;
+      align-self:start;
       justify-self:stretch;
       flex-direction:column;
       flex-wrap:nowrap;
       justify-content:flex-start;
-      padding:5px 4px;
-      gap:3px;
-      border-radius:11px;
+      padding:4px 4px;
+      gap:2px;
+      border-radius:10px;
     }
-    #seat2 .seat-ident { flex-direction:column; gap:2px; }
-    .avatar { width:24px; height:24px; font-size:.78rem; }
-    .nama { font-size:.72rem; }
-    .skor { font-size:.66rem; padding:1px 5px; }
-    .kipas { min-height:24px; }
-    .meld-row { max-height:60px; }
-    .tumpuk { width:50px; height:66px; margin-bottom:10px; }
-    .tumpuk .mb { width:44px; height:62px; }
+    #seat2 .seat-ident { flex-direction:column; gap:1px; }
+    .avatar { width:20px; height:20px; font-size:.7rem; }
+    .nama { font-size:.68rem; }
+    .skor { font-size:.62rem; padding:1px 5px; }
+    .kipas { min-height:18px; }
+    .kipas .mb { width:14px; height:20px; }
+    .kipas .mb + .mb { margin-left:-9px; }
+    .meld-row { max-height:36px; gap:3px; }
+    .meld-row .card.mini { width:22px; height:31px; }
+    .meld-row .grup .card + .card { margin-left:-6px; }
+    .deckrow { gap:8px; }
+    .tumpuk { width:44px; height:58px; margin-bottom:8px; }
+    .tumpuk .mb { width:38px; height:54px; }
+    .tumpuk b { font-size:.58rem; bottom:-12px; }
+    .kartu-mati-box { padding:3px 6px; }
+    .kartu-mati-row { min-height:32px; }
+    .kartu-mati-row .card.mini { width:22px; height:31px; }
+    .ular-wrap { padding:4px 5px; }
+    .ular-history-bar { padding:2px 5px; margin-bottom:3px; }
+    .ular-history-cards .card { width:22px; height:31px; }
+    .ular-history-cards .card + .card { margin-left:-8px; }
     .saya-kepala .avatar { display:none; }
-    #saya { padding:6px 6px; border-radius:14px; }
-    #tangan { padding:12px 4px 4px; min-height:calc(var(--hcw)*1.42 + 16px); }
+    #saya { padding:5px 8px; border-radius:12px; gap:2px; overflow:visible; }
+    #tangan { padding:14px 6px 3px; min-height:calc(var(--hcw)*1.42 + 18px); }
     #aksi {
       width:100%;
-      padding:6px 6px;
-      gap:5px;
-      border-radius:12px;
+      padding:5px 5px;
+      gap:4px;
+      border-radius:11px;
     }
     .btn {
-      padding:7px 10px;
-      font-size:.78rem;
-      min-height:34px;
+      padding:6px 9px;
+      font-size:.75rem;
+      min-height:32px;
       border-radius:8px;
     }
-    .btn.util { padding:6px 9px; font-size:.74rem; }
-    #petunjuk { font-size:.74rem; max-height:3.2em; }
+    .btn.util { padding:5px 8px; font-size:.71rem; }
+    #petunjuk { font-size:.7rem; max-height:2.8em; }
   }
 
   @media (max-height:480px) {
@@ -887,7 +900,7 @@ function syncViewportScale() {
   const byH = vh * (isPortraitMobile ? 0.092 : (vh < 500 ? 0.082 : 0.078));
   const minCw = isPortraitMobile ? 52 : 34;
   const cw = Math.max(minCw, Math.min(72, Math.min(byW, byH)));
-  const hcw = isPortraitMobile ? Math.max(62, Math.min(78, Math.round(vw * 0.175))) : cw;
+  const hcw = isPortraitMobile ? Math.max(48, Math.min(60, Math.round(vw * 0.145))) : cw;
   const mw = Math.max(isPortraitMobile ? 34 : 23, Math.round(cw * 0.62));
   document.documentElement.style.setProperty('--cw', cw.toFixed(1) + 'px');
   document.documentElement.style.setProperty('--hcw', hcw.toFixed(1) + 'px');
@@ -2191,7 +2204,7 @@ function render() {
 
   const tanganEl = $('tangan');
   const rawTanganW = tanganEl.clientWidth || ($('saya').clientWidth ? $('saya').clientWidth - 14 : 0) || (vw - 34);
-  const rotMargin = vw <= 640 ? 16 : 22;
+  const rotMargin = vw <= 640 ? 28 : 24;
   const handBoxW = Math.max(180, rawTanganW - rotMargin);
   const gapPx = vw < 520 ? 5 : 10;
   const gapCount = isOverflow ? 0 : gaps.size;
@@ -2220,11 +2233,11 @@ function render() {
   tanganEl.style.setProperty('--overlap', overlapPx.toFixed(1) + 'px');
   tanganEl.style.setProperty('--gap', gapPx + 'px');
 
-  const maxSpreadDeg = vw < 520 ? 18 : 24;
+  const maxSpreadDeg = vw <= 640 ? 8 : 24;
   const rotStep = handSorted.length > 1
     ? Math.min(vw < 520 ? 2.8 : 3.6, maxSpreadDeg / (handSorted.length - 1))
     : 0;
-  const maxArcPx = vh < 560 ? 6 : 13;
+  const maxArcPx = vw <= 640 ? 4 : (vh < 560 ? 6 : 13);
   const normMid = Math.max(1, mid);
 
   tanganEl.innerHTML = handSorted.map((c, i) => {
