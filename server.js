@@ -86,16 +86,16 @@ function createPlayer(ws, name, isBot = false) {
   };
 }
 
-const ALLOWED_TARGETS = [500, 1000, 1500];
+const ALLOWED_TARGETS = [350, 400, 450];
 const ALLOWED_TURN_SECS = [15, 30, 45];
 
 function sanitizeRoomSettings(targetScore, turnSec) {
-  const ts = ALLOWED_TARGETS.includes(Number(targetScore)) ? Number(targetScore) : 1000;
+  const ts = ALLOWED_TARGETS.includes(Number(targetScore)) ? Number(targetScore) : 400;
   const sec = ALLOWED_TURN_SECS.includes(Number(turnSec)) ? Number(turnSec) : 30;
   return { targetScore: ts, turnMs: sec * 1000 };
 }
 
-function createRoom(code, targetScore = 1000, turnSec = 30) {
+function createRoom(code, targetScore = 400, turnSec = 30) {
   const cfg = sanitizeRoomSettings(targetScore, turnSec);
   const room = {
     code,
