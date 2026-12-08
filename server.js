@@ -203,8 +203,10 @@ function performDiscard(room, pIdx, cardId) {
   room.discard.push(card);
   room.lastDiscard = { cardId: card.id, byIdx: pIdx };
 
+  let cekihLostStr = '';
   if (p.cekih && !game.isCekihHandValid(p)) {
     p.cekih = false;
+    cekihLostStr = ' (status CEKIH gugur)';
   }
 
   if (p.hand.length > 7) {
@@ -220,7 +222,7 @@ function performDiscard(room, pIdx, cardId) {
     return;
   }
 
-  room.log = `${p.name} membuang ${game.formatCard(card)}.`;
+  room.log = `${p.name} membuang ${game.formatCard(card)}${cekihLostStr}.`;
   advanceTurn(room);
   scheduleBotCekihWinIfAny(room, card, pIdx);
 }
@@ -242,6 +244,7 @@ function performOverflowDiscard(room, pIdx, idx) {
     return;
   }
 
+  if (p.cekih && !game.isCekihHandValid(p)) p.cekih = false;
   room.log = `${p.name} membuang ${game.formatCard(dead)} ke Kartu Mati (-${denda}).`;
   const lastDiscard = room.discard[room.discard.length - 1] || null;
   const byIdx = room.lastDiscard ? room.lastDiscard.byIdx : null;
@@ -767,7 +770,12 @@ function handleMessage(ws, raw) {
     room.lock = true;
     room.step = 'act';
     room.deadline = Date.now() + TURN_MS;
-    room.log = `${p.name} mengambil ${game.formatCard(target)} dari buangan dan menurunkan kombinasi.`;
+    let cekihLostStr = '';
+    if (p.cekih && !game.isCekihHandValid(p)) {
+      p.cekih = false;
+      cekihLostStr = ' (status CEKIH gugur)';
+    }
+    room.log = `${p.name} mengambil ${game.formatCard(target)} dari buangan dan menurunkan kombinasi${cekihLostStr}.`;
     broadcast(room);
     return;
   }
