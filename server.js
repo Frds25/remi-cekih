@@ -27,7 +27,17 @@ function createPlayer(ws, name, isBot = false) {
   };
 }
 
-function createRoom(code) {
+const ALLOWED_TARGETS = [500, 1000, 1500];
+const ALLOWED_TURN_SECS = [15, 30, 45];
+
+function sanitizeRoomSettings(targetScore, turnSec) {
+  const ts = ALLOWED_TARGETS.includes(Number(targetScore)) ? Number(targetScore) : 1000;
+  const sec = ALLOWED_TURN_SECS.includes(Number(turnSec)) ? Number(turnSec) : 30;
+  return { targetScore: ts, turnMs: sec * 1000 };
+}
+
+function createRoom(code, targetScore = 1000, turnSec = 30) {
+  const cfg = sanitizeRoomSettings(targetScore, turnSec);
   const room = {
     code,
     phase: 'lobby',
@@ -37,6 +47,9 @@ function createRoom(code) {
     step: 'draw',
     lock: false,
     finalRoundTurn: false,
+    targetScore: cfg.targetScore,
+    turnMs: cfg.turnMs,
+    hostToken: null,
     deck: [],
     discard: [],
     deadCards: [],
@@ -80,6 +93,9 @@ function broadcast(room) {
       discard: room.discard,
       deadCards: room.deadCards,
       deadline: room.deadline,
+      turnMs: room.turnMs,
+      targetScore: room.targetScore,
+      isHost: !!(p.token && p.token === room.hostToken),
       log: room.log,
       me: i,
       hand: handView,
@@ -149,7 +165,7 @@ function startRound(room, starterIdx = 0) {
     }
   }
   room.players[room.turn].hand.push(room.deck.pop());
-  room.deadline = Date.now() + TURN_MS;
+  room.deadline = Date.now() + (room.turnMs || TURN_MS);
   room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
   broadcast(room);
   scheduleBotIfNeeded(room);
@@ -162,7 +178,7 @@ function advanceTurn(room) {
   }
   room.turn = (room.turn + 1) % 4;
   room.step = 'draw';
-  room.deadline = Date.now() + TURN_MS;
+  room.deadline = Date.now() + (room.turnMs || TURN_MS);
   broadcast(room);
   scheduleBotIfNeeded(room);
 }
@@ -217,7 +233,7 @@ function performDiscard(room, pIdx, cardId) {
       [p.hand[i], p.hand[j]] = [p.hand[j], p.hand[i]];
     }
     room.step = 'overflow';
-    room.deadline = Date.now() + TURN_MS;
+    room.deadline = Date.now() + (room.turnMs || TURN_MS);
     room.log = `${p.name} membuang ${game.formatCard(card)}, tetapi sisa kartu > 7 (${p.hand.length} kartu)! Buang kelebihan ke Kartu Mati.`;
     broadcast(room);
     scheduleBotIfNeeded(room);
@@ -239,7 +255,7 @@ function performOverflowDiscard(room, pIdx, idx) {
 
   if (p.hand.length > 7) {
     room.step = 'overflow';
-    room.deadline = Date.now() + TURN_MS;
+    room.deadline = Date.now() + (room.turnMs || TURN_MS);
     room.log = `${p.name} membuang ${game.formatCard(dead)} ke Kartu Mati (-${denda}, sisa ${p.hand.length} kartu).`;
     broadcast(room);
     scheduleBotIfNeeded(room);
@@ -319,7 +335,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     }
   }
 
-  const endCheck = game.matchEnd(room.players.map((pl) => pl.score));
+  const endCheck = game.matchEnd(room.players.map((pl) => pl.score), room.targetScore);
   room.roundSummary = {
     round: room.round,
     winnerIdx,
@@ -530,6 +546,10 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
       clearRoomTimers(room);
       rooms.delete(room.code);
     } else {
+      if (p.token && p.token === room.hostToken) {
+        const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
+        room.hostToken = nextHuman ? nextHuman.token : null;
+      }
       const msg = `${origName} keluar dari meja.`;
       room.log = msg;
       broadcast(room);
@@ -572,7 +592,8 @@ function handleMessage(ws, raw) {
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, 8) || 'MEJA1';
     const roomCode = m.bots ? 'SOLO_' + crypto.randomBytes(3).toString('hex').toUpperCase() : cleanRoom;
-    const room = rooms.get(roomCode) || createRoom(roomCode);
+    const isNewRoom = !rooms.has(roomCode);
+    const room = isNewRoom ? createRoom(roomCode, m.targetScore, m.turnSec) : rooms.get(roomCode);
 
     if (room.phase !== 'lobby' || room.players.length >= 4) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Meja penuh atau permainan sudah dimulai.' }));
@@ -581,6 +602,7 @@ function handleMessage(ws, raw) {
 
     const name = String(m.name || '').trim().slice(0, 12) || `Pemain ${room.players.length + 1}`;
     const player = createPlayer(ws, name, false);
+    if (!room.hostToken) room.hostToken = player.token;
     room.players.push(player);
     ws._room = room;
     ws._player = player;
@@ -657,6 +679,19 @@ function handleMessage(ws, raw) {
     return;
   }
 
+  if (m.t === 'room_settings') {
+    if (room.phase !== 'lobby') return;
+    if (!p.token || p.token !== room.hostToken) {
+      return err(p, 'Hanya Host pembuat meja yang dapat mengubah pengaturan.');
+    }
+    const cfg = sanitizeRoomSettings(m.targetScore ?? room.targetScore, m.turnSec ?? (room.turnMs / 1000));
+    room.targetScore = cfg.targetScore;
+    room.turnMs = cfg.turnMs;
+    room.log = `Host mengatur meja: Target ${room.targetScore} poin • Timer ${room.turnMs / 1000} dtk.`;
+    broadcast(room);
+    return;
+  }
+
   if (m.t === 'ready') {
     if (room.phase !== 'lobby') return;
     p.ready = typeof m.ready === 'boolean' ? m.ready : !p.ready;
@@ -727,7 +762,7 @@ function handleMessage(ws, raw) {
     p.hand.push(drawn);
     if (room.deck.length === 0) room.finalRoundTurn = true;
     room.step = 'act';
-    room.deadline = Date.now() + TURN_MS;
+    room.deadline = Date.now() + (room.turnMs || TURN_MS);
     room.log = `${p.name} menarik kartu dari Deck.`;
     broadcast(room);
     return;
@@ -793,7 +828,7 @@ function handleMessage(ws, raw) {
 
     room.lock = true;
     room.step = 'act';
-    room.deadline = Date.now() + TURN_MS;
+    room.deadline = Date.now() + (room.turnMs || TURN_MS);
     let cekihLostStr = '';
     if (p.cekih && !game.isCekihHandValid(p)) {
       p.cekih = false;
