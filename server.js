@@ -187,10 +187,10 @@ function scheduleBotCekihWinIfAny(room, discardedCard, byIdx) {
   clearTimeout(room.botCekihTimer);
   if (room.phase !== 'play' || room.step === 'overflow' || !discardedCard) return;
 
-  for (let i = 0; i < room.players.length; i++) {
-    if (i === byIdx) continue;
+  const i = (byIdx + 1) % 4; // Hanya pemain tepat setelah pembuang (P1->P2->P3->P4->P1)
+  {
     const bot = room.players[i];
-    if (!bot || !bot.isBot || !bot.cekih) continue;
+    if (!bot || !bot.isBot || !bot.cekih) return;
     const win = game.findDiscardWin(bot, discardedCard);
     if (win) {
       room.botCekihTimer = setTimeout(() => {
@@ -437,6 +437,7 @@ function scheduleBotIfNeeded(room) {
         cur.hand.push(...takePlan.res.leftoverAbove);
         cur.melds.push(takePlan.res.meld);
         cur.took = true;
+        room.lastDiscard = null;
         room.lock = true;
         room.step = 'act';
         room.log = `${cur.name} mengambil ${game.formatCard(target)} dari buangan dan menurunkan kombinasi.`;
@@ -447,6 +448,7 @@ function scheduleBotIfNeeded(room) {
         const drawn = room.deck.pop();
         cur.hand.push(drawn);
         if (room.deck.length === 0) room.finalRoundTurn = true;
+        room.lastDiscard = null;
         room.step = 'act';
         room.log = `${cur.name} menarik kartu dari Deck.`;
       }
@@ -761,6 +763,7 @@ function handleMessage(ws, raw) {
     const drawn = room.deck.pop();
     p.hand.push(drawn);
     if (room.deck.length === 0) room.finalRoundTurn = true;
+    room.lastDiscard = null;
     room.step = 'act';
     room.deadline = Date.now() + (room.turnMs || TURN_MS);
     room.log = `${p.name} menarik kartu dari Deck.`;
@@ -801,6 +804,7 @@ function handleMessage(ws, raw) {
     p.hand.push(...resolved.leftoverAbove);
     p.melds.push(resolved.meld);
     p.took = true;
+    room.lastDiscard = null;
 
     // Jika pemain memilih langsung tutup dari ambil buangan (mis. ambil J + sisa 1 kartu K sebagai Kartu Tutupan)
     if (m.closeAfter && p.hand.length >= 1 && p.hand.length <= 8) {
