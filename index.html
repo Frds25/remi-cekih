@@ -585,58 +585,89 @@
     text-align:center; pointer-events:none;
   }
 
-  /* VIP Lounge Lobby Screen */
+  /* VIP Lounge Lobby Screen (Modern Classic Salon Privé) */
   #masuk {
-    position:fixed; inset:0; z-index:140; padding:14px;
+    position:fixed; inset:0; z-index:140; padding:16px;
     display:grid; place-items:center;
     background:
-      radial-gradient(circle at 50% 35%, rgba(84,233,138,.12) 0%, transparent 55%),
-      radial-gradient(ellipse at 50% 50%, rgba(12,30,24,.94) 0%, rgba(5,12,9,.98) 100%);
-    backdrop-filter:blur(8px);
+      radial-gradient(circle at 50% 28%, rgba(222,176,86,.13) 0%, transparent 50%),
+      radial-gradient(circle at 50% 60%, rgba(25,94,76,.35) 0%, rgba(5,12,9,.98) 72%);
     overflow-y:auto;
   }
   .lobby-deco {
-    position:absolute; font:bold 10rem Georgia,serif; color:rgba(217,164,65,.045);
+    position:absolute; font:bold clamp(6rem, 16vw, 11rem) Georgia,serif; color:rgba(222,176,86,.045);
     user-select:none; pointer-events:none;
   }
-  .lobby-deco.d1 { top:-20px; left:6%; transform:rotate(-16deg); }
-  .lobby-deco.d2 { bottom:-30px; right:6%; transform:rotate(14deg); }
+  .lobby-deco.d1 { top:-16px; left:5%; transform:rotate(-16deg); }
+  .lobby-deco.d2 { bottom:-24px; right:5%; transform:rotate(14deg); }
   .panel {
     position:relative; z-index:1;
-    background:linear-gradient(165deg, #131d16 0%, var(--obsidian) 100%);
-    color:var(--teks); border-radius:20px; padding:clamp(16px, 3vh, 26px) clamp(16px, 3vw, 24px);
-    width:min(430px, 100%);
-    display:flex; flex-direction:column; gap:clamp(9px, 1.6vh, 14px);
-    border:1.5px solid rgba(217,164,65,.45);
-    box-shadow:0 0 0 4px rgba(14,21,15,.85), 0 24px 60px rgba(0,0,0,.85);
+    background:linear-gradient(170deg, #13221b 0%, #0a120e 100%);
+    color:var(--teks); border-radius:22px; padding:clamp(18px, 3vh, 26px) clamp(18px, 3vw, 26px);
+    width:min(450px, 100%);
+    display:flex; flex-direction:column; gap:12px;
+    border:1.5px solid rgba(222,176,86,.52);
+    box-shadow:
+      inset 0 0 0 1px rgba(222,176,86,.16),
+      0 0 0 5px rgba(8,15,12,.85),
+      0 28px 64px rgba(0,0,0,.88);
   }
+  .lobby-crest {
+    display:flex; justify-content:center; align-items:center; gap:0; margin-bottom:2px;
+  }
+  .mini-hero-card {
+    width:36px; height:50px; border-radius:6px; background:var(--kertas); color:var(--tinta);
+    border:1.5px solid rgba(222,176,86,.85); box-shadow:0 6px 16px rgba(0,0,0,.6);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font:bold .85rem Georgia,serif; line-height:1;
+  }
+  .mini-hero-card.red { color:#c0272d; }
+  .mini-hero-card.c1 { transform:rotate(-12deg) translateY(3px); margin-right:-10px; }
+  .mini-hero-card.c2 { transform:translateY(-3px); z-index:2; background:linear-gradient(160deg,#fffdf5,#f5ebd0); }
+  .mini-hero-card.c3 { transform:rotate(12deg) translateY(3px); margin-left:-10px; }
   .lobby-badge {
-    align-self:center; font-size:.66rem; font-weight:bold; letter-spacing:1.5px;
-    text-transform:uppercase; padding:3px 11px; border-radius:999px;
-    background:rgba(217,164,65,.14); border:1px solid rgba(217,164,65,.38); color:var(--emas);
+    align-self:center; font-size:.62rem; font-weight:800; letter-spacing:1.8px;
+    text-transform:uppercase; padding:3px 12px; border-radius:999px;
+    background:rgba(222,176,86,.14); border:1px solid rgba(222,176,86,.42); color:var(--emas);
   }
   .panel h2 {
-    margin:0; text-align:center; font:bold clamp(1.55rem, 3.6vh, 2.05rem) Georgia,serif; letter-spacing:.5px;
-    background:linear-gradient(90deg, #fbf8ef 10%, var(--emas) 55%, var(--mint) 100%);
+    margin:0; text-align:center; font:bold clamp(1.65rem, 3.8vh, 2.2rem) Georgia,serif; letter-spacing:.6px;
+    background:linear-gradient(90deg, #fcf8ee 10%, var(--emas) 55%, var(--mint) 100%);
     -webkit-background-clip:text; -webkit-text-fill-color:transparent;
   }
-  .panel p { margin:0; text-align:center; font-size:.84rem; line-height:1.4; color:rgba(238,240,230,.75); }
-  .panel label { font-size:.76rem; font-weight:bold; letter-spacing:.4px; color:rgba(238,240,230,.85); display:flex; flex-direction:column; gap:5px; }
+  .panel p { margin:0; text-align:center; font-size:.82rem; line-height:1.42; color:rgba(242,239,230,.76); }
+  .panel label { font-size:.75rem; font-weight:700; letter-spacing:.4px; color:rgba(242,239,230,.88); display:flex; flex-direction:column; gap:5px; }
   .panel input {
     font:inherit; padding:10px 12px; border-radius:10px;
     border:1.5px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06);
     color:#fff; transition:border-color .16s ease, background .16s ease;
   }
-  .panel input:focus { border-color:var(--mint); background:rgba(84,233,138,.06); outline:none; }
-  .lobby-divider {
-    display:flex; align-items:center; gap:10px; margin:1px 0;
-    font-size:.68rem; letter-spacing:1.2px; text-transform:uppercase; color:rgba(238,240,230,.45);
+  .panel input:focus { border-color:var(--mint); background:rgba(82,227,144,.07); outline:none; }
+  .lobby-tabs {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px;
+    border-radius:12px; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08);
   }
-  .lobby-divider::before, .lobby-divider::after { content:''; flex:1; height:1px; background:rgba(255,255,255,.12); }
+  .lobby-tab {
+    padding:8px 10px; border-radius:9px; border:1px solid transparent;
+    background:transparent; color:rgba(242,239,230,.68); font-size:.8rem; font-weight:700;
+    transition:all .15s ease;
+  }
+  .lobby-tab.aktif {
+    background:linear-gradient(180deg, rgba(222,176,86,.22), rgba(222,176,86,.1));
+    border-color:rgba(222,176,86,.5); color:var(--emas);
+    box-shadow:0 2px 8px rgba(0,0,0,.4);
+  }
+  .lobby-mode-box { display:flex; flex-direction:column; gap:10px; }
   .online-row { display:flex; gap:8px; align-items:flex-end; }
   .online-row label { flex:1; min-width:0; }
-  .online-row input { text-transform:uppercase; font-family:monospace; font-size:.98rem; letter-spacing:2px; font-weight:bold; width:100%; }
-  .panel .btn { padding:10px 14px; border-radius:10px; font-size:.88rem; }
+  .online-row input { text-transform:uppercase; font-family:monospace; font-size:1rem; letter-spacing:2px; font-weight:bold; width:100%; }
+  .panel .btn { padding:10px 14px; border-radius:10px; font-size:.86rem; }
+  .lobby-features {
+    display:flex; justify-content:center; flex-wrap:wrap; gap:6px 10px;
+    padding-top:6px; border-top:1px solid rgba(255,255,255,.08);
+    font-size:.68rem; color:rgba(242,239,230,.62);
+  }
+  .lobby-features span { display:inline-flex; align-items:center; gap:4px; }
 
   /* Area Buangan */
   .ular-wrap {
@@ -888,19 +919,47 @@
   <div class="lobby-deco d1">♠♥</div>
   <div class="lobby-deco d2">♦♣</div>
   <form class="panel" id="gabung">
-    <div class="lobby-badge">♠ ♥ VIP Table • 4 Players ♦ ♣</div>
+    <div class="lobby-crest" aria-hidden="true">
+      <div class="mini-hero-card c1"><span>A</span><span>♠</span></div>
+      <div class="mini-hero-card c2 red"><span>K</span><span>♥</span></div>
+      <div class="mini-hero-card c3"><span>★</span><span style="font-size:.55rem">JOKER</span></div>
+    </div>
+    <div class="lobby-badge">SALON PRIVÉ • ONLINE EDITION</div>
     <h2>Remi Cekih</h2>
-    <p>Susun Seri &amp; Tris dengan presisi. Tantang 3 Bot cerdas secara instan atau buat meja online bersama teman.</p>
+    <p>Susun Seri &amp; Tris dengan presisi. Mabar online bersama teman dengan Voice Mic atau tantang 3 Bot cerdas.</p>
+
     <label>Nama Pemain
       <input id="nama" maxlength="12" placeholder="Masukkan namamu..." autocomplete="off">
     </label>
-    <button type="button" class="btn utama" id="bBot">Main Solo vs 3 Bot</button>
-    <div class="lobby-divider">atau meja online</div>
-    <div class="online-row">
-      <label>Kode Meja
-        <input id="kode" maxlength="8" value="MEJA1" autocomplete="off">
-      </label>
-      <button type="submit" class="btn emas">Masuk Meja</button>
+
+    <div class="lobby-tabs" role="tablist">
+      <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">🌐 Main Online</button>
+      <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">🤖 Solo vs 3 Bot</button>
+    </div>
+
+    <div id="paneOnline" class="lobby-mode-box">
+      <div class="online-row">
+        <label>Kode Meja
+          <input id="kode" maxlength="8" value="MEJA1" autocomplete="off">
+        </label>
+        <button type="button" class="btn" id="bAcakKode" title="Buat kode meja acak">🎲 Acak</button>
+      </div>
+      <button type="submit" class="btn emas" style="width:100%">Masuk / Buat Meja Online</button>
+    </div>
+
+    <div id="paneSolo" class="lobby-mode-box" style="display:none">
+      <p style="font-size:.78rem">Langsung mulai permainan 4 kursi melawan 3 Bot AI tanpa menunggu pemain lain.</p>
+      <button type="button" class="btn utama" id="bBot" style="width:100%">Mulai Solo vs 3 Bot</button>
+    </div>
+
+    <div class="lobby-features">
+      <span>♠ 4 Pemain</span>
+      <span>•</span>
+      <span>🎤 Voice Mic</span>
+      <span>•</span>
+      <span>⚡ Drag &amp; Drop</span>
+      <span>•</span>
+      <button type="button" class="btn-mini" id="bAturanLobby">? Panduan Aturan</button>
     </div>
   </form>
 </div>
@@ -2157,6 +2216,29 @@ function gabung(bots) {
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
   sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots }));
 }
+$('tabOnline').onclick = () => {
+  $('tabOnline').classList.add('aktif'); $('tabSolo').classList.remove('aktif');
+  $('paneOnline').style.display = 'flex'; $('paneSolo').style.display = 'none';
+  bunyi('klik');
+};
+$('tabSolo').onclick = () => {
+  $('tabSolo').classList.add('aktif'); $('tabOnline').classList.remove('aktif');
+  $('paneSolo').style.display = 'flex'; $('paneOnline').style.display = 'none';
+  bunyi('klik');
+};
+$('bAcakKode').onclick = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'VIP';
+  for (let i = 0; i < 3; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  $('kode').value = code;
+  bunyi('klik');
+};
+$('bAturanLobby').onclick = (e) => {
+  e.stopPropagation();
+  $('bantuanPopover').style.zIndex = '155';
+  $('bantuanPopover').classList.toggle('buka');
+  bunyi('klik');
+};
 $('gabung').addEventListener('submit', (e) => { e.preventDefault(); gabung(false); });
 $('bBot').onclick = () => gabung(true);
 $('bKeluar').onclick = () => { bunyi('klik'); keluarKeLobi(); };
@@ -2293,7 +2375,7 @@ function render() {
       <div class="kecil">Kode Meja Online</div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center">
         <div class="kode">${esc(S.code || '-')}</div>
-        <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button>
+        <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button> <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link Undangan</button>
       </div>
       <div class="seat-pills">${seatPills}</div>
       <div class="kecil">Bagikan kode ini ke temanmu (${P.length}/4 pemain siap)</div>
@@ -2800,6 +2882,14 @@ $('pusat').addEventListener('click', (e) => {
     bunyi('klik');
     if (navigator.clipboard && S.code) {
       navigator.clipboard.writeText(S.code).then(() => pesan(`Kode meja ${S.code} disalin!`)).catch(() => {});
+    }
+    return;
+  }
+  if (e.target.closest('#bSalinLink')) {
+    bunyi('klik');
+    if (navigator.clipboard && S.code) {
+      const inviteUrl = `${location.origin}${location.pathname}?room=${encodeURIComponent(S.code)}`;
+      navigator.clipboard.writeText(inviteUrl).then(() => pesan(`Link undangan meja ${S.code} disalin!`, true)).catch(() => {});
     }
     return;
   }
