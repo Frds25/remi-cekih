@@ -1,0 +1,1000 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const WebSocket = require('ws');
+const game = require('./game');
+
+const PORT = process.env.PORT || 3000;
+const TURN_MS = 30000;
+const rooms = new Map();
+
+function createPlayer(ws, name, isBot = false) {
+  return {
+    ws,
+    name,
+    originalName: name,
+    token: isBot ? null : crypto.randomBytes(8).toString('hex'),
+    score: 0,
+    hand: [],
+    melds: [],
+    took: false,
+    cekih: false,
+    deadPenalty: 0,
+    micOn: false,
+    isBot
+  };
+}
+
+function createRoom(code) {
+  const room = {
+    code,
+    phase: 'lobby',
+    round: 0,
+    dealer: 0,
+    turn: 0,
+    step: 'draw',
+    lock: false,
+    finalRoundTurn: false,
+    deck: [],
+    discard: [],
+    deadCards: [],
+    lastDiscard: null,
+    players: [],
+    deadline: 0,
+    log: 'Menunggu pemain lain bergabung...',
+    roundSummary: null,
+    matchWinner: null,
+    botTimer: null,
+    botCekihTimer: null,
+    nextRoundTimer: null
+  };
+  rooms.set(code, room);
+  return room;
+}
+
+function clearRoomTimers(room) {
+  clearTimeout(room.botTimer);
+  clearTimeout(room.botCekihTimer);
+  clearTimeout(room.nextRoundTimer);
+}
+
+function broadcast(room) {
+  room.players.forEach((p, i) => {
+    if (!p.ws || p.ws.readyState !== WebSocket.OPEN) return;
+    const isOverflowMe = room.phase === 'play' && room.turn === i && room.step === 'overflow';
+    const handView = isOverflowMe
+      ? p.hand.map((_, idx) => ({ id: `HIDDEN_${idx}`, rank: -1, suit: null, hidden: true }))
+      : p.hand;
+
+    const payload = {
+      t: 'state',
+      code: room.code,
+      phase: room.phase,
+      round: room.round,
+      turn: room.turn,
+      step: room.step,
+      lock: room.lock,
+      deck: room.deck.length,
+      discard: room.discard,
+      deadCards: room.deadCards,
+      deadline: room.deadline,
+      log: room.log,
+      me: i,
+      hand: handView,
+      purpleIds: room.phase === 'play' ? game.getPurpleIdsForPlayer(room, i) : [],
+      cekihInfo: room.phase === 'play' ? game.getCekihSyncInfo(p, room.discard, room.deadCards, room.lock) : null,
+      siap: room.phase === 'play' ? game.evaluatePlayerStatus(room, i) : { tersusun: 0, toom: false, cekih: false },
+      roundSummary: room.roundSummary,
+      matchWinner: room.matchWinner,
+      players: room.players.map((pl) => ({
+        name: pl.name,
+        score: pl.score,
+        n: pl.hand.length,
+        melds: pl.melds,
+        cekih: pl.cekih,
+        deadPenalty: pl.deadPenalty || 0,
+        micOn: !!pl.micOn,
+        isBot: pl.isBot
+      }))
+    };
+    p.ws.send(JSON.stringify(payload));
+  });
+}
+
+function err(player, msg) {
+  if (player && player.ws && player.ws.readyState === WebSocket.OPEN) {
+    player.ws.send(JSON.stringify({ t: 'err', msg }));
+  }
+}
+
+function startRound(room, starterIdx = 0) {
+  clearRoomTimers(room);
+  room.round += 1;
+  room.phase = 'play';
+  room.dealer = starterIdx % 4;
+  room.turn = starterIdx % 4;
+  room.step = 'act';
+  room.lock = false;
+  room.finalRoundTurn = false;
+  room.roundSummary = null;
+  room.matchWinner = null;
+  room.lastDiscard = null;
+  room.deck = game.createDeck();
+  room.discard = [];
+  room.deadCards = [];
+
+  for (const pl of room.players) {
+    pl.hand = [];
+    pl.melds = [];
+    pl.took = false;
+    pl.cekih = false;
+    pl.deadPenalty = 0;
+  }
+
+  for (let r = 0; r < 7; r++) {
+    for (let s = 0; s < 4; s++) {
+      room.players[s].hand.push(room.deck.pop());
+    }
+  }
+  room.players[room.turn].hand.push(room.deck.pop());
+  room.deadline = Date.now() + TURN_MS;
+  room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
+  broadcast(room);
+  scheduleBotIfNeeded(room);
+}
+
+function advanceTurn(room) {
+  room.lock = false;
+  if (room.finalRoundTurn) {
+    return finishRound(room, null, 'deck_empty', null, null);
+  }
+  room.turn = (room.turn + 1) % 4;
+  room.step = 'draw';
+  room.deadline = Date.now() + TURN_MS;
+  broadcast(room);
+  scheduleBotIfNeeded(room);
+}
+
+function scheduleBotCekihWinIfAny(room, discardedCard, byIdx) {
+  clearTimeout(room.botCekihTimer);
+  if (room.phase !== 'play' || room.step === 'overflow' || !discardedCard) return;
+
+  for (let i = 0; i < room.players.length; i++) {
+    if (i === byIdx) continue;
+    const bot = room.players[i];
+    if (!bot || !bot.isBot || !bot.cekih) continue;
+    const win = game.findDiscardWin(bot, discardedCard);
+    if (win) {
+      room.botCekihTimer = setTimeout(() => {
+        if (room.phase !== 'play' || room.step === 'overflow') return;
+        const dIdx = room.discard.findIndex((c) => c.id === discardedCard.id);
+        if (dIdx === -1) return;
+        const recheck = game.findDiscardWin(bot, room.discard[dIdx]);
+        if (!recheck) return;
+        room.discard.splice(dIdx, 1);
+        for (const mm of recheck.melds) bot.melds.push(mm);
+        bot.hand = [];
+        room.turn = i;
+        const tercekih = room.lastDiscard && room.lastDiscard.cardId === discardedCard.id && room.lastDiscard.byIdx !== i
+          ? room.lastDiscard.byIdx
+          : null;
+        finishRound(room, i, 'cekih', recheck.tutupan, tercekih);
+      }, 550);
+      return;
+    }
+  }
+}
+
+function performDiscard(room, pIdx, cardId) {
+  const p = room.players[pIdx];
+  const idx = p.hand.findIndex((c) => c.id === cardId);
+  if (idx === -1) return;
+  const [card] = p.hand.splice(idx, 1);
+  room.discard.push(card);
+  room.lastDiscard = { cardId: card.id, byIdx: pIdx };
+
+  if (p.cekih && !game.isCekihHandValid(p)) {
+    p.cekih = false;
+  }
+
+  if (p.hand.length > 7) {
+    for (let i = p.hand.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [p.hand[i], p.hand[j]] = [p.hand[j], p.hand[i]];
+    }
+    room.step = 'overflow';
+    room.deadline = Date.now() + TURN_MS;
+    room.log = `${p.name} membuang ${game.formatCard(card)}, tetapi sisa kartu > 7 (${p.hand.length} kartu)! Buang kelebihan ke Kartu Mati.`;
+    broadcast(room);
+    scheduleBotIfNeeded(room);
+    return;
+  }
+
+  room.log = `${p.name} membuang ${game.formatCard(card)}.`;
+  advanceTurn(room);
+  scheduleBotCekihWinIfAny(room, card, pIdx);
+}
+
+function performOverflowDiscard(room, pIdx, idx) {
+  const p = room.players[pIdx];
+  if (!p || idx < 0 || idx >= p.hand.length) return;
+  const [dead] = p.hand.splice(idx, 1);
+  room.deadCards.push(dead);
+  const denda = game.deadCardPenalty(dead);
+  p.deadPenalty = (p.deadPenalty || 0) + denda;
+
+  if (p.hand.length > 7) {
+    room.step = 'overflow';
+    room.deadline = Date.now() + TURN_MS;
+    room.log = `${p.name} membuang ${game.formatCard(dead)} ke Kartu Mati (-${denda}, sisa ${p.hand.length} kartu).`;
+    broadcast(room);
+    scheduleBotIfNeeded(room);
+    return;
+  }
+
+  room.log = `${p.name} membuang ${game.formatCard(dead)} ke Kartu Mati (-${denda}).`;
+  const lastDiscard = room.discard[room.discard.length - 1] || null;
+  const byIdx = room.lastDiscard ? room.lastDiscard.byIdx : null;
+  advanceTurn(room);
+  if (lastDiscard) scheduleBotCekihWinIfAny(room, lastDiscard, byIdx);
+}
+
+function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
+  clearRoomTimers(room);
+  room.phase = 'round_end';
+  room.deadline = 0;
+
+  const prevScores = room.players.map((pl) => pl.score);
+  let breakdown;
+
+  if (mode === 'ngetoom' && winnerIdx !== null) {
+    // Nge-toom: pemenang hanya mendapat +250 flat (tanpa poin kartu/tutupan), pemain lain 0.
+    breakdown = room.players.map((pl, idx) => {
+      const delta = idx === winnerIdx ? 250 : 0;
+      pl.score += delta;
+      return {
+        name: pl.name,
+        prevScore: prevScores[idx],
+        meldPts: 0,
+        leftoverPenalty: 0,
+        deadPenalty: 0,
+        tutupanBonus: idx === winnerIdx ? 250 : 0,
+        tercekihPenalty: 0,
+        hasSeri: true,
+        delta,
+        newScore: pl.score,
+        overtaken: false
+      };
+    });
+  } else {
+    const tVal = (mode === 'cekih' || mode === 'biasa') ? game.tutupanValue(tutupanCard) : 0;
+    breakdown = room.players.map((pl, idx) => {
+      const evalRes = game.scoreHandAndTable(pl, winnerIdx === idx && !pl.took);
+      const deadPen = pl.deadPenalty || 0;
+      const tutupanBonus = winnerIdx === idx ? tVal : 0;
+      const tercekihPenalty = (mode === 'cekih' && tercekihIdx === idx) ? tVal : 0;
+      const delta = evalRes.pts - deadPen + tutupanBonus - tercekihPenalty;
+      pl.score += delta;
+      return {
+        name: pl.name,
+        prevScore: prevScores[idx],
+        meldPts: evalRes.meldPts,
+        leftoverPenalty: evalRes.leftoverPenalty,
+        deadPenalty: deadPen,
+        tutupanBonus,
+        tercekihPenalty,
+        hasSeri: evalRes.hasSeri,
+        delta,
+        newScore: pl.score,
+        overtaken: false
+      };
+    });
+  }
+
+  if (winnerIdx !== null) {
+    const prevWinScore = prevScores[winnerIdx];
+    const newWinScore = room.players[winnerIdx].score;
+    for (let i = 0; i < room.players.length; i++) {
+      if (i === winnerIdx) continue;
+      if (prevScores[i] > 0 && prevScores[i] >= prevWinScore && room.players[i].score < newWinScore) {
+        room.players[i].score = 0;
+        breakdown[i].newScore = 0;
+        breakdown[i].overtaken = true;
+      }
+    }
+  }
+
+  const endCheck = game.matchEnd(room.players.map((pl) => pl.score));
+  room.roundSummary = {
+    round: room.round,
+    winnerIdx,
+    tercekihIdx,
+    mode,
+    tutupanCard: tutupanCard || null,
+    players: breakdown
+  };
+
+  if (winnerIdx !== null) {
+    const winName = room.players[winnerIdx].name;
+    const modeLabel =
+      mode === 'ngetoom' ? 'NGE-TOOM (+250)'
+        : mode === 'cekih' ? `CEKIH (+${game.tutupanValue(tutupanCard)})`
+        : `MENUTUP (+${game.tutupanValue(tutupanCard)})`;
+    const tutupStr = tutupanCard ? ` • Kartu Tutupan: ${game.formatCard(tutupanCard)}` : '';
+    const tercekihStr = tercekihIdx !== null ? ` • ${room.players[tercekihIdx].name} TERCEKIH (-${game.tutupanValue(tutupanCard)})` : '';
+    const d = breakdown[winnerIdx].delta;
+    room.log = `${winName} memenangkan Ronde ${room.round} [${modeLabel}] (${d >= 0 ? '+' : ''}${d} poin)${tutupStr}${tercekihStr}`;
+  } else {
+    room.log = `Ronde ${room.round} berakhir karena Deck habis (0 kartu)! Skor dihitung.`;
+  }
+
+  if (endCheck) {
+    room.phase = 'match_end';
+    room.matchWinner = {
+      idx: endCheck.champion,
+      name: room.players[endCheck.champion].name,
+      score: room.players[endCheck.champion].score
+    };
+    room.log = `MATCH SELESAI! ${room.matchWinner.name} Juara dengan ${room.matchWinner.score} poin!`;
+    broadcast(room);
+    return;
+  }
+
+  broadcast(room);
+  const nextStarter = winnerIdx !== null ? winnerIdx : (room.dealer + 1) % 4;
+  room.nextRoundTimer = setTimeout(() => {
+    if (rooms.has(room.code) && room.phase === 'round_end') {
+      startRound(room, nextStarter);
+    }
+  }, 5500);
+}
+
+function tryBotClose(room, cur, pIdx) {
+  if (room.lock || cur.hand.length < 1 || cur.hand.length > 8) return false;
+  const needSeri = game.needSeriToClose(cur);
+  let best = null;
+
+  for (const t of cur.hand) {
+    const rem = cur.hand.filter((c) => c !== t);
+    let ms = null;
+    if (rem.length === 0) {
+      if (!needSeri && cur.melds.length > 0) ms = [];
+    } else if (rem.length <= 7) {
+      const fs = game.canFormAllMelds(rem, needSeri);
+      if (fs) ms = fs.melds;
+    }
+    if (ms && (!best || game.tutupanValue(t) > game.tutupanValue(best.tutupan))) {
+      best = { tutupan: t, melds: ms };
+    }
+  }
+
+  if (!best && cur.cekih && cur.hand.length >= 3 && cur.hand.length <= 7) {
+    const fs = game.canFormAllMelds(cur.hand, needSeri);
+    if (fs) best = { tutupan: cur.hand[cur.hand.length - 1], melds: fs.melds };
+  }
+
+  if (!best) return false;
+  const isNgetoom = !cur.took && cur.melds.length === 0;
+  for (const rm of best.melds) cur.melds.push(rm);
+  cur.hand = [];
+  finishRound(room, pIdx, isNgetoom ? 'ngetoom' : 'biasa', best.tutupan, null);
+  return true;
+}
+
+function scheduleBotIfNeeded(room) {
+  clearTimeout(room.botTimer);
+  if (room.phase !== 'play') return;
+  const cur = room.players[room.turn];
+  if (!cur || !cur.isBot) return;
+
+  room.botTimer = setTimeout(() => {
+    if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
+
+    if (room.step === 'overflow') {
+      performOverflowDiscard(room, room.turn, 0);
+      return;
+    }
+
+    if (room.step === 'draw') {
+      const takePlan = game.findBotTake(cur.hand, room.discard, game.hasSeri(cur));
+      if (takePlan) {
+        const preview = room.discard.slice(room.discard.length - takePlan.depth);
+        const target = preview[0];
+        room.discard.splice(room.discard.length - takePlan.depth);
+        const usedIds = new Set(takePlan.usedHandIds);
+        cur.hand = cur.hand.filter((c) => !usedIds.has(c.id));
+        cur.hand.push(...takePlan.res.leftoverAbove);
+        cur.melds.push(takePlan.res.meld);
+        cur.took = true;
+        room.lock = true;
+        room.step = 'act';
+        room.log = `${cur.name} mengambil ${game.formatCard(target)} dari buangan dan menurunkan kombinasi.`;
+      } else {
+        if (room.deck.length === 0) {
+          return finishRound(room, null, 'deck_empty', null, null);
+        }
+        const drawn = room.deck.pop();
+        cur.hand.push(drawn);
+        if (room.deck.length === 0) room.finalRoundTurn = true;
+        room.step = 'act';
+        room.log = `${cur.name} menarik kartu dari Deck.`;
+      }
+
+      broadcast(room);
+      scheduleBotIfNeeded(room);
+      return;
+    }
+
+    if (room.step === 'act') {
+      if (tryBotClose(room, cur, room.turn)) return;
+
+      let laidDown = true;
+      while (laidDown) {
+        laidDown = false;
+        const melds = game.findBestMelds(cur.hand);
+        const valid = melds.find((m) => m.isSeri || game.hasSeri(cur));
+        if (valid && cur.hand.length - valid.cards.length >= 1) {
+          const usedIds = new Set(valid.cards.map((c) => c.id));
+          cur.hand = cur.hand.filter((c) => !usedIds.has(c.id));
+          cur.melds.push(valid.cards);
+          laidDown = true;
+        }
+      }
+
+      for (let i = cur.hand.length - 1; i >= 0; i--) {
+        if (cur.hand.length <= 1) break;
+        const card = cur.hand[i];
+        if (card.rank === 0) continue; // Bot tidak boleh menyambung Joker ke kombinasi meja
+        let extended = false;
+        for (const pl of room.players) {
+          for (const m of pl.melds) {
+            if (game.isMeld([...m, card]) && (game.isSeriMeld([...m, card]) || game.hasSeri(cur))) {
+              m.push(card);
+              cur.hand.splice(i, 1);
+              room.log = `${cur.name} menyambung ${game.formatCard(card)} ke kombinasi ${pl.name}.`;
+              extended = true;
+              break;
+            }
+          }
+          if (extended) break;
+        }
+      }
+
+      if (tryBotClose(room, cur, room.turn)) return;
+
+      if (!room.lock && !cur.cekih) {
+        const plans = game.findCekihPlans(cur, room.lock);
+        if (plans.length > 0) {
+          const plan = plans[0];
+          if (plan.discardCard) {
+            const di = cur.hand.findIndex((c) => c.id === plan.discardCard.id);
+            if (di !== -1) cur.hand.splice(di, 1);
+            room.discard.push(plan.discardCard);
+            room.lastDiscard = { cardId: plan.discardCard.id, byIdx: room.turn };
+          }
+          cur.cekih = true;
+          room.log = plan.discardCard
+            ? `${cur.name} membuang ${game.formatCard(plan.discardCard)} dan menyatakan CEKIH!`
+            : `${cur.name} menyatakan CEKIH!`;
+          const botIdx = room.turn;
+          advanceTurn(room);
+          if (plan.discardCard) scheduleBotCekihWinIfAny(room, plan.discardCard, botIdx);
+          return;
+        }
+      }
+
+      if (cur.hand.length > 0 && cur.hand.every((c) => c.rank === 0)) {
+        room.log = `${cur.name} melewati giliran (hanya tersisa Joker).`;
+        advanceTurn(room);
+        return;
+      }
+
+      const discardCard = game.bestBotDiscard(cur.hand);
+      if (discardCard) {
+        performDiscard(room, room.turn, discardCard.id);
+      } else {
+        advanceTurn(room);
+      }
+    }
+  }, 800);
+}
+
+function detachSocketFromRoom(ws) {
+  const room = ws._room;
+  const p = ws._player;
+  ws._room = null;
+  ws._player = null;
+  if (!room || !p) return;
+  const idx = room.players.indexOf(p);
+  if (idx === -1) return;
+
+  if (room.phase === 'lobby') {
+    room.players.splice(idx, 1);
+    if (!room.players.some((pl) => !pl.isBot)) {
+      clearRoomTimers(room);
+      rooms.delete(room.code);
+    } else {
+      room.log = `${p.name} keluar dari meja.`;
+      broadcast(room);
+    }
+  } else {
+    p.ws = null;
+    p.micOn = false;
+    p.isBot = true;
+    p.name = `Bot ${p.originalName || p.name}`.slice(0, 12);
+    if (!room.players.some((pl) => !pl.isBot)) {
+      clearRoomTimers(room);
+      rooms.delete(room.code);
+    } else {
+      room.log = `${p.name} menggantikan pemain yang terputus.`;
+      broadcast(room);
+      scheduleBotIfNeeded(room);
+    }
+  }
+}
+
+function handleMessage(ws, raw) {
+  let m;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!m || typeof m !== 'object') return;
+
+  if (m.t === 'join') {
+    if (ws._room) detachSocketFromRoom(ws);
+
+    const cleanRoom = String(m.room || 'MEJA1')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 8) || 'MEJA1';
+    const roomCode = m.bots ? 'SOLO_' + crypto.randomBytes(3).toString('hex').toUpperCase() : cleanRoom;
+    const room = rooms.get(roomCode) || createRoom(roomCode);
+
+    if (room.phase !== 'lobby' || room.players.length >= 4) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Meja penuh atau permainan sudah dimulai.' }));
+      return;
+    }
+
+    const name = String(m.name || '').trim().slice(0, 12) || `Pemain ${room.players.length + 1}`;
+    const player = createPlayer(ws, name, false);
+    room.players.push(player);
+    ws._room = room;
+    ws._player = player;
+
+    ws.send(JSON.stringify({ t: 'session', token: player.token, room: room.code }));
+
+    if (m.bots) {
+      while (room.players.length < 4) {
+        room.players.push(createPlayer(null, `Bot ${room.players.length}`, true));
+      }
+      startRound(room, 0);
+    } else if (room.players.length === 4) {
+      startRound(room, 0);
+    } else {
+      room.log = `${name} bergabung ke meja (${room.players.length}/4).`;
+      broadcast(room);
+    }
+    return;
+  }
+
+  if (m.t === 'rejoin') {
+    const code = String(m.room || '').toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 16);
+    const token = String(m.token || '');
+    const room = rooms.get(code);
+    if (!room || !token) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Sesi meja tidak ditemukan atau sudah berakhir.' }));
+      return;
+    }
+    const target = room.players.find((pl) => pl.token && pl.token === token);
+    if (!target) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Token sesi tidak valid.' }));
+      return;
+    }
+    if (ws._room && ws._room !== room) detachSocketFromRoom(ws);
+    if (target.ws && target.ws !== ws && target.ws.readyState === WebSocket.OPEN) {
+      try { target.ws.close(); } catch {}
+    }
+    target.ws = ws;
+    target.isBot = false;
+    target.name = target.originalName;
+    ws._room = room;
+    ws._player = target;
+    room.log = `${target.name} kembali terhubung ke meja.`;
+    broadcast(room);
+    return;
+  }
+
+  const room = ws._room;
+  const p = ws._player;
+  if (!room || !p) return;
+  const pIdx = room.players.indexOf(p);
+  if (pIdx === -1) return;
+
+  if (m.t === 'leave') {
+    detachSocketFromRoom(ws);
+    return;
+  }
+
+  if (m.t === 'mic_state') {
+    p.micOn = !!m.on;
+    broadcast(room);
+    return;
+  }
+
+  if (m.t === 'rtc_signal') {
+    const targetIdx = Number(m.target);
+    if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= room.players.length || targetIdx === pIdx) return;
+    const target = room.players[targetIdx];
+    if (!target || target.isBot || !target.ws || target.ws.readyState !== WebSocket.OPEN) return;
+    target.ws.send(JSON.stringify({ t: 'rtc_signal', from: pIdx, data: m.data }));
+    return;
+  }
+
+  if (m.t === 'fill') {
+    if (room.phase !== 'lobby') return;
+    while (room.players.length < 4) {
+      room.players.push(createPlayer(null, `Bot ${room.players.length}`, true));
+    }
+    startRound(room, 0);
+    return;
+  }
+
+  if (m.t === 'rematch') {
+    if (room.phase !== 'match_end') return;
+    room.round = 0;
+    for (const pl of room.players) pl.score = 0;
+    startRound(room, 0);
+    return;
+  }
+
+  if (room.phase !== 'play') return;
+
+  if (m.t === 'cekih_win') {
+    if (room.step === 'overflow') return err(p, 'Tunggu pembuangan kartu kelebihan selesai.');
+    if (!p.cekih) return err(p, 'Kamu belum berstatus CEKIH.');
+    const purples = game.getPurpleIdsForPlayer(room, pIdx);
+    if (!purples.length) return err(p, 'Tidak ada kartu buangan ungu yang cocok untuk menutup.');
+    const targetId = typeof m.cardId === 'string' && purples.includes(m.cardId) ? m.cardId : purples[0];
+    const dIdx = room.discard.findIndex((c) => c.id === targetId);
+    if (dIdx === -1) return err(p, 'Kartu tersebut sudah tidak ada di buangan.');
+    const win = game.findDiscardWin(p, room.discard[dIdx]);
+    if (!win) return err(p, 'Kartu buangan tersebut tidak bisa dipakai untuk menutup.');
+    room.discard.splice(dIdx, 1);
+    for (const mm of win.melds) p.melds.push(mm);
+    p.hand = [];
+    room.turn = pIdx;
+    const tercekih = room.lastDiscard && room.lastDiscard.cardId === targetId && room.lastDiscard.byIdx !== pIdx
+      ? room.lastDiscard.byIdx
+      : null;
+    return finishRound(room, pIdx, 'cekih', win.tutupan, tercekih);
+  }
+
+  if (room.turn !== pIdx) {
+    return err(p, 'Bukan giliranmu.');
+  }
+
+  if (m.t === 'draw') {
+    if (room.step !== 'draw') return err(p, 'Kamu sudah menarik kartu di giliran ini.');
+    if (room.deck.length === 0) return err(p, 'Deck sudah habis.');
+    const drawn = room.deck.pop();
+    p.hand.push(drawn);
+    if (room.deck.length === 0) room.finalRoundTurn = true;
+    room.step = 'act';
+    room.deadline = Date.now() + TURN_MS;
+    room.log = `${p.name} menarik kartu dari Deck.`;
+    broadcast(room);
+    return;
+  }
+
+  if (m.t === 'take') {
+    if (room.step !== 'draw') return err(p, 'Kamu hanya bisa mengambil buangan di awal giliran.');
+    const depth = Number(m.depth);
+    if (!Number.isInteger(depth) || depth < 1 || depth > 7 || depth > room.discard.length) {
+      return err(p, 'Pilihan kartu buangan tidak valid (maksimal 7 kartu terakhir).');
+    }
+    const reqIds = Array.isArray(m.ids) ? [...new Set(m.ids.filter((x) => typeof x === 'string'))] : [];
+    if (!reqIds.length) {
+      return err(p, 'Pilih minimal 1 kartu dari tangan yang cocok dengan kartu buangan.');
+    }
+    const hand = reqIds.map((id) => p.hand.find((c) => c.id === id));
+    if (hand.some((c) => !c)) {
+      return err(p, 'Kartu tangan tidak ditemukan.');
+    }
+    if (!game.validHandForDiscardTake(hand)) {
+      return err(p, 'Mengambil kartu buangan dengan Joker minimal harus memakai 2 kartu biasa + 1 Joker di tangan.');
+    }
+
+    const previewTaken = room.discard.slice(room.discard.length - depth);
+    const target = previewTaken[0];
+    const aboveDiscard = previewTaken.slice(1);
+
+    const resolved = game.resolveTakeMeld(target, hand, aboveDiscard, game.hasSeri(p), m.discardIds);
+    if (!resolved) {
+      return err(p, 'Kartu buangan tersebut tidak membentuk kombinasi sah (Seri/Tris) dengan kartu yang kamu pilih.');
+    }
+
+    room.discard.splice(room.discard.length - depth);
+    const usedHandSet = new Set(reqIds);
+    p.hand = p.hand.filter((c) => !usedHandSet.has(c.id));
+    p.hand.push(...resolved.leftoverAbove);
+    p.melds.push(resolved.meld);
+    p.took = true;
+
+    // Jika pemain memilih langsung tutup dari ambil buangan (mis. ambil J + sisa 1 kartu K sebagai Kartu Tutupan)
+    if (m.closeAfter && p.hand.length >= 1 && p.hand.length <= 8) {
+      const needSeri = game.needSeriToClose(p);
+      let bestClose = null;
+      for (const t of p.hand) {
+        const rem = p.hand.filter((c) => c !== t);
+        let ms = null;
+        if (rem.length === 0) {
+          if (!needSeri) ms = [];
+        } else if (rem.length <= 7) {
+          const fs = game.canFormAllMelds(rem, needSeri);
+          if (fs) ms = fs.melds;
+        }
+        if (ms && (!bestClose || game.tutupanValue(t) > game.tutupanValue(bestClose.tutupan))) {
+          bestClose = { tutupan: t, melds: ms };
+        }
+      }
+      if (bestClose) {
+        for (const rm of bestClose.melds) p.melds.push(rm);
+        p.hand = [];
+        return finishRound(room, pIdx, 'biasa', bestClose.tutupan, null);
+      }
+    }
+
+    room.lock = true;
+    room.step = 'act';
+    room.deadline = Date.now() + TURN_MS;
+    room.log = `${p.name} mengambil ${game.formatCard(target)} dari buangan dan menurunkan kombinasi.`;
+    broadcast(room);
+    return;
+  }
+
+  if (m.t === 'meld') {
+    if (room.step !== 'draw' && room.step !== 'act') {
+      return err(p, 'Selesaikan pembuangan kartu kelebihan terlebih dahulu.');
+    }
+    const reqIds = Array.isArray(m.ids) ? [...new Set(m.ids.filter((x) => typeof x === 'string'))] : [];
+    if (reqIds.length < 3) return err(p, 'Pilih minimal 3 kartu untuk diturunkan.');
+    const cards = reqIds.map((id) => p.hand.find((c) => c.id === id));
+    if (cards.some((c) => !c)) return err(p, 'Kartu tidak ditemukan di tangan.');
+    if (!game.isMeld(cards)) return err(p, 'Kartu yang dipilih bukan kombinasi Seri atau Tris yang sah.');
+    if (!game.isSeriMeld(cards) && !game.hasSeri(p)) {
+      return err(p, 'Kamu harus menurunkan minimal 1 Seri terlebih dahulu sebelum menurunkan Tris.');
+    }
+    if (room.step === 'act' && p.hand.length - cards.length < 1) {
+      return err(p, 'Sisakan minimal 1 kartu untuk ditutup atau dibuang.');
+    }
+
+    const usedSet = new Set(reqIds);
+    p.hand = p.hand.filter((c) => !usedSet.has(c.id));
+    p.melds.push(cards);
+    if (p.cekih && !game.isCekihHandValid(p)) p.cekih = false;
+    room.log = `${p.name} menurunkan ${game.isSeriMeld(cards) ? 'Seri' : 'Tris'} (${cards.length} kartu).`;
+    broadcast(room);
+    return;
+  }
+
+  if (m.t === 'extend') {
+    if (room.step !== 'act') return err(p, 'Tarik kartu terlebih dahulu sebelum menyambung.');
+    const ownerIdx = Number(m.owner);
+    const meldIdx = Number(m.meld);
+    if (!Number.isInteger(ownerIdx) || ownerIdx < 0 || ownerIdx >= room.players.length) {
+      return err(p, 'Pemilik kombinasi tidak valid.');
+    }
+    const owner = room.players[ownerIdx];
+    if (!owner || !Number.isInteger(meldIdx) || meldIdx < 0 || meldIdx >= owner.melds.length) {
+      return err(p, 'Kombinasi meja tidak ditemukan.');
+    }
+    const card = typeof m.id === 'string' ? p.hand.find((c) => c.id === m.id) : null;
+    if (!card) return err(p, 'Kartu tidak ada di tangan.');
+    if (!game.hasSeri(p) && !game.isSeriMeld(owner.melds[meldIdx])) {
+      return err(p, 'Kamu harus punya Seri dulu sebelum menyambung ke Tris.');
+    }
+    const candidate = [...owner.melds[meldIdx], card];
+    if (!game.isMeld(candidate)) return err(p, 'Kartu tersebut tidak bisa disambungkan ke kombinasi itu.');
+    if (p.hand.length <= 1) return err(p, 'Sisakan minimal 1 kartu untuk ditutup atau dibuang.');
+
+    p.hand = p.hand.filter((c) => c.id !== m.id);
+    owner.melds[meldIdx].push(card);
+    if (p.cekih && !game.isCekihHandValid(p)) p.cekih = false;
+    room.log = `${p.name} menyambung ${game.formatCard(card)} ke kombinasi ${owner.name}.`;
+    broadcast(room);
+    return;
+  }
+
+  if (m.t === 'discard') {
+    if (room.step !== 'act') return err(p, 'Tarik kartu dulu sebelum membuang.');
+    if (typeof m.id !== 'string' || !m.id) return err(p, 'Pilih 1 kartu untuk dibuang.');
+    const card = p.hand.find((c) => c.id === m.id);
+    if (!card) return err(p, 'Kartu tidak ditemukan.');
+    if (card.rank === 0) return err(p, 'Kartu Joker tidak dapat dibuang ke tumpukan buangan.');
+    performDiscard(room, pIdx, m.id);
+    return;
+  }
+
+  if (m.t === 'overflow_discard') {
+    if (room.step !== 'overflow') return err(p, 'Tidak sedang dalam tahap pembuangan kelebihan kartu.');
+    const idx = Number(m.index);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= p.hand.length) {
+      return err(p, 'Pilihan kartu kelebihan tidak valid.');
+    }
+    performOverflowDiscard(room, pIdx, idx);
+    return;
+  }
+
+  if (m.t === 'pass_joker') {
+    if (room.step !== 'act') return err(p, 'Belum waktunya melewati giliran.');
+    if (!p.hand.length || !p.hand.every((c) => c.rank === 0)) {
+      return err(p, 'Lewati giliran hanya berlaku jika seluruh sisa kartu di tangan adalah Joker.');
+    }
+    room.log = `${p.name} melewati giliran karena hanya tersisa Joker.`;
+    advanceTurn(room);
+    return;
+  }
+
+  if (m.t === 'ngetoom') {
+    if (room.step !== 'act') return err(p, 'Tarik kartu terlebih dahulu sebelum menutup.');
+    if (p.hand.length < 1 || p.hand.length > 8) {
+      return err(p, 'Jumlah kartu di tangan tidak memenuhi syarat menutup.');
+    }
+
+    const selected = typeof m.id === 'string' && m.id ? p.hand.find((c) => c.id === m.id) : null;
+    if (m.id && !selected) return err(p, 'Kartu tutupan yang dipilih tidak ada di tangan.');
+
+    const needSeri = game.needSeriToClose(p);
+    let best = null;
+
+    for (const t of selected ? [selected] : p.hand) {
+      const rem = p.hand.filter((c) => c !== t);
+      let ms = null;
+      if (rem.length === 0) {
+        if (!needSeri && p.melds.length > 0) ms = [];
+      } else if (rem.length <= 7) {
+        const fs = game.canFormAllMelds(rem, needSeri);
+        if (fs) ms = fs.melds;
+      }
+      if (ms && (!best || game.tutupanValue(t) > game.tutupanValue(best.tutupan))) {
+        best = { tutupan: t, melds: ms };
+      }
+    }
+
+    if (!best && p.cekih && p.hand.length >= 3 && p.hand.length <= 7) {
+      const fs = game.canFormAllMelds(p.hand, needSeri);
+      if (fs) best = { tutupan: selected || p.hand[p.hand.length - 1], melds: fs.melds };
+    }
+
+    if (!best) {
+      return err(p, needSeri
+        ? 'Sisa kartu di tangan belum tersusun menjadi kombinasi sah dan masih butuh minimal 1 Seri (kamu sudah pernah ambil buangan).'
+        : 'Sisa kartu di tangan belum tersusun menjadi Seri/Tris yang sah untuk menutup.');
+    }
+
+    const isNgetoom = !p.took && p.melds.length === 0;
+    for (const rm of best.melds) p.melds.push(rm);
+    p.hand = [];
+    finishRound(room, pIdx, isNgetoom ? 'ngetoom' : 'biasa', best.tutupan, null);
+    return;
+  }
+
+  if (m.t === 'cekih') {
+    if (room.step !== 'act') return err(p, 'Tarik kartu dulu sebelum menyatakan CEKIH.');
+    if (room.lock) return err(p, 'Tidak bisa CEKIH di giliran yang sama setelah mengambil buangan.');
+    if (p.cekih) return err(p, 'Kamu sudah berstatus CEKIH.');
+
+    if (m.id && (typeof m.id !== 'string' || !p.hand.some((c) => c.id === m.id))) {
+      return err(p, 'Kartu yang dipilih tidak ada di tangan.');
+    }
+
+    const plans = game.findCekihPlans(p, room.lock, m.id || null);
+    if (!plans.length) {
+      return err(p, 'Belum memenuhi syarat CEKIH (butuh minimal 1 Seri + sisa 1 atau 2 kartu tunggu setelah buang 1 kartu, maksimal 7 kartu sisa tangan).');
+    }
+
+    const plan = plans[0];
+    if (plan.discardCard) {
+      const di = p.hand.findIndex((c) => c.id === plan.discardCard.id);
+      if (di !== -1) p.hand.splice(di, 1);
+      room.discard.push(plan.discardCard);
+      room.lastDiscard = { cardId: plan.discardCard.id, byIdx: pIdx };
+    }
+    p.cekih = true;
+
+    room.log = plan.discardCard
+      ? `${p.name} membuang ${game.formatCard(plan.discardCard)} dan menyatakan CEKIH!`
+      : `${p.name} menyatakan CEKIH!`;
+    advanceTurn(room);
+    if (plan.discardCard) scheduleBotCekihWinIfAny(room, plan.discardCard, pIdx);
+    return;
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    if (room.phase !== 'play' || !room.deadline || now < room.deadline) continue;
+    const cur = room.players[room.turn];
+    if (!cur || cur.isBot) continue;
+
+    if (room.step === 'overflow') {
+      performOverflowDiscard(room, room.turn, 0);
+      continue;
+    }
+    if (room.step === 'draw') {
+      if (room.deck.length === 0) {
+        finishRound(room, null, 'deck_empty', null, null);
+        continue;
+      }
+      cur.hand.push(room.deck.pop());
+      if (room.deck.length === 0) room.finalRoundTurn = true;
+      room.step = 'act';
+    }
+    if (room.step === 'act') {
+      if (cur.hand.length > 0 && cur.hand.every((c) => c.rank === 0)) {
+        room.log = `Waktu habis! ${cur.name} melewati giliran.`;
+        advanceTurn(room);
+      } else {
+        const nonJkList = cur.hand.filter((c) => c.rank !== 0);
+        const nonJk = cur.cekih ? nonJkList[nonJkList.length - 1] : nonJkList[0];
+        if (nonJk) {
+          performDiscard(room, room.turn, nonJk.id);
+        } else {
+          advanceTurn(room);
+        }
+      }
+    }
+  }
+}, 1000);
+
+const server = http.createServer((req, res) => {
+  const reqPath = (req.url || '/').split('?')[0];
+  if (reqPath === '/' || reqPath === '/index.html') {
+    fs.readFile(path.join(__dirname, 'index.html'), (errRead, data) => {
+      if (errRead) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Gagal memuat index.html');
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(data);
+    });
+  } else {
+    res.writeHead(404);
+    res.end();
+  }
+});
+
+const wss = new WebSocket.Server({ server });
+
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', (raw) => {
+    try {
+      handleMessage(ws, raw);
+    } catch (e) {
+      console.error('WebSocket message error:', e);
+    }
+  });
+  ws.on('close', () => {
+    detachSocketFromRoom(ws);
+  });
+});
+
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    try { ws.ping(); } catch {}
+  });
+}, 25000);
+
+wss.on('close', () => clearInterval(wsHeartbeat));
+
+server.listen(PORT, () => {
+  console.log(`Server Remi Cekih berjalan di http://localhost:${PORT}`);
+});
