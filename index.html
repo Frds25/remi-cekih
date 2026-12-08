@@ -2180,16 +2180,31 @@ function render() {
   const cekihInDiscardSet = new Set((S.cekihInfo && Array.isArray(S.cekihInfo.inDiscard)) ? S.cekihInfo.inDiscard.map(x => x.id) : []);
 
   const tanganEl = $('tangan');
-  const handBoxW = Math.max(200, ($('felt').clientWidth || vw) - 24);
-  const gapPx = vw < 520 ? 7 : 11;
+  const rawTanganW = tanganEl.clientWidth || ($('saya').clientWidth ? $('saya').clientWidth - 14 : 0) || (vw - 34);
+  const rotMargin = vw <= 640 ? 16 : 22;
+  const handBoxW = Math.max(180, rawTanganW - rotMargin);
+  const gapPx = vw < 520 ? 5 : 10;
   const gapCount = isOverflow ? 0 : gaps.size;
-  let overlapPx = -(hcw * 0.30);
-  if (handSorted.length > 1) {
-    const defaultNeeded = hcw + (handSorted.length - 1) * (hcw * 0.70) + gapCount * gapPx;
+
+  let actualHcw = hcw;
+  const nHand = handSorted.length;
+  if (nHand > 1) {
+    // Jika kartu banyak sehingga step terlalu sempit, kecilkan hcw secara dinamis agar tetap muat rapi
+    const minComfortStep = vw <= 640 ? 24 : 26;
+    const maxCardForAll = Math.floor((handBoxW - gapCount * gapPx - (nHand - 1) * minComfortStep));
+    if (maxCardForAll < actualHcw) {
+      actualHcw = Math.max(38, maxCardForAll);
+    }
+  }
+  document.documentElement.style.setProperty('--hcw', actualHcw.toFixed(1) + 'px');
+
+  let overlapPx = -(actualHcw * 0.28);
+  if (nHand > 1) {
+    const defaultStep = actualHcw * 0.72;
+    const defaultNeeded = actualHcw + (nHand - 1) * defaultStep + gapCount * gapPx;
     if (defaultNeeded > handBoxW) {
-      const minStep = Math.min(30, hcw * 0.44);
-      const step = Math.max(minStep, (handBoxW - hcw - gapCount * gapPx) / (handSorted.length - 1));
-      overlapPx = step - hcw;
+      const fitStep = Math.max(14, (handBoxW - actualHcw - gapCount * gapPx) / (nHand - 1));
+      overlapPx = fitStep - actualHcw;
     }
   }
   tanganEl.style.setProperty('--overlap', overlapPx.toFixed(1) + 'px');
