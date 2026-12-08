@@ -9,6 +9,65 @@ const PORT = process.env.PORT || 3000;
 const TURN_MS = 30000;
 const rooms = new Map();
 
+const LEADERBOARD_FILE = path.join(__dirname, 'leaderboard.json');
+const leaderboard = new Map();
+
+function loadLeaderboard() {
+  try {
+    if (fs.existsSync(LEADERBOARD_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
+      if (Array.isArray(raw)) {
+        for (const item of raw) {
+          if (item && item.key && item.name) leaderboard.set(item.key, item);
+        }
+      }
+    }
+  } catch {}
+}
+
+function saveLeaderboard() {
+  try {
+    const list = [...leaderboard.values()]
+      .sort((a, b) => b.wins - a.wins || b.bestScore - a.bestScore)
+      .slice(0, 100);
+    fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(list, null, 2));
+  } catch {}
+}
+
+function recordHumanRoundWin(player, mode) {
+  if (!player || player.isBot) return; // Bot tidak pernah dihitung
+  const dispName = String(player.originalName || player.name || '').trim().slice(0, 12);
+  if (!dispName || /^Bot/i.test(dispName)) return;
+  const key = dispName.toLowerCase();
+  const cur = leaderboard.get(key) || {
+    key,
+    name: dispName,
+    wins: 0,
+    ngetoom: 0,
+    cekih: 0,
+    bestScore: 0,
+    lastWinAt: 0
+  };
+  cur.name = dispName;
+  cur.wins += 1;
+  if (mode === 'ngetoom') cur.ngetoom += 1;
+  if (mode === 'cekih') cur.cekih += 1;
+  if (player.score > cur.bestScore) cur.bestScore = player.score;
+  cur.lastWinAt = Date.now();
+  leaderboard.set(key, cur);
+  saveLeaderboard();
+}
+
+function getTopLeaderboard(limit = 10) {
+  return [...leaderboard.values()]
+    .sort((a, b) => b.wins - a.wins || b.bestScore - a.bestScore || b.lastWinAt - a.lastWinAt)
+    .slice(0, limit)
+    .map(({ name, wins, ngetoom, cekih, bestScore }) => ({ name, wins, ngetoom, cekih, bestScore }));
+}
+
+loadLeaderboard();
+
+
 function createPlayer(ws, name, isBot = false) {
   return {
     ws,
@@ -335,6 +394,9 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     }
   }
 
+  if (winnerIdx !== null && room.players[winnerIdx] && !room.players[winnerIdx].isBot) {
+    recordHumanRoundWin(room.players[winnerIdx], mode);
+  }
   const endCheck = game.matchEnd(room.players.map((pl) => pl.score), room.targetScore);
   room.roundSummary = {
     round: room.round,
@@ -1050,6 +1112,9 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(data);
     });
+  } else if (reqPath === '/api/leaderboard') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ list: getTopLeaderboard(10) }));
   } else {
     res.writeHead(404);
     res.end();
