@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Remi Cekih — BOBOIBOY</title>
+<title>Remi Cekih — VIP Lounge</title>
 <style>
   :root {
     --latar:#060f0c; --obsidian:#0b1410; --obsidian2:#13211a;
@@ -12,6 +12,7 @@
     --kertas:#fcf8ee; --tinta:#1a1e22; --emas:#deb056; --emas-gelap:#9b7024; --rubi:#a62129; --teks:#f2efe6;
     --mint:#52e390; --cyan:#38bdf8; --ungu:#a855f7;
     --cw:clamp(32px, min(5.6vw, 7.6vh), 68px);
+    --hcw:var(--cw);
     --mw:calc(var(--cw) * 0.56);
   }
   * { box-sizing:border-box; }
@@ -415,10 +416,11 @@
     --gap: 12px;
     display:flex; justify-content:center; align-items:flex-end; width:100%;
     padding:clamp(10px, 1.7vh, 18px) 6px clamp(4px, 0.7vh, 8px);
-    min-height:calc(var(--cw)*1.42 + clamp(14px, 2.2vh, 24px));
+    min-height:calc(var(--hcw)*1.42 + clamp(14px, 2.2vh, 24px));
     max-width:100%; overflow:visible;
   }
   #tangan .card {
+    width:var(--hcw); height:calc(var(--hcw)*1.42);
     cursor:grab; transform-origin:50% 150%;
     transform:rotate(var(--rot, 0deg)) translateY(var(--arc, 0px));
     box-shadow:-2px 3px 8px rgba(0,0,0,.45);
@@ -699,9 +701,58 @@
   @media (max-width:640px) {
     .brand-sub { display:none; }
     .sep { display:none; }
+    #app { padding:5px 6px; gap:4px; }
+    header { padding:6px 10px; gap:6px; border-radius:11px; }
+    h1 { font-size:1rem; }
+    #log { font-size:.76rem; padding:3px 7px; }
+    #skor { justify-content:flex-start; padding:0 2px; }
+    .chip { font-size:.74rem; padding:3px 9px; }
+    #felt {
+      padding:7px 7px;
+      gap:6px 5px;
+      border-width:5px;
+      border-radius:20px;
+      grid-template-columns:repeat(3, minmax(0, 1fr));
+      grid-template-rows:auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "kiri atas kanan"
+        "pusat pusat pusat"
+        "saya saya saya";
+    }
+    #felt::after { inset:5px; border-radius:14px; }
+    #seat1, #seat2, #seat3 {
+      align-self:stretch;
+      justify-self:stretch;
+      flex-direction:column;
+      flex-wrap:nowrap;
+      justify-content:flex-start;
+      padding:5px 4px;
+      gap:3px;
+      border-radius:11px;
+    }
+    #seat2 .seat-ident { flex-direction:column; gap:2px; }
+    .avatar { width:24px; height:24px; font-size:.78rem; }
+    .nama { font-size:.72rem; }
+    .skor { font-size:.66rem; padding:1px 5px; }
+    .kipas { min-height:24px; }
+    .meld-row { max-height:66px; }
     .saya-kepala .avatar { display:none; }
-    .seat { border-radius:11px; }
-    #felt { grid-template-columns:minmax(78px, 0.78fr) minmax(0, 2.55fr) minmax(78px, 0.78fr); }
+    #saya { padding:6px 6px; border-radius:14px; }
+    #tangan { padding:12px 4px 4px; min-height:calc(var(--hcw)*1.42 + 16px); }
+    #aksi {
+      width:100%;
+      padding:6px 6px;
+      gap:5px;
+      border-radius:12px;
+    }
+    .btn {
+      padding:7px 10px;
+      font-size:.78rem;
+      min-height:34px;
+      border-radius:8px;
+    }
+    .btn.util { padding:6px 9px; font-size:.74rem; }
+    #petunjuk { font-size:.74rem; max-height:3.2em; }
   }
 
   @media (max-height:480px) {
@@ -727,7 +778,7 @@
       <div class="brand-emblem">♠</div>
       <div>
         <h1>Remi Cekih</h1>
-        <span class="brand-sub">BOBOIBOY</span>
+        <span class="brand-sub">VIP Card Lounge</span>
       </div>
     </div>
     <div id="log"></div>
@@ -790,9 +841,9 @@
   <div class="lobby-deco d1">♠♥</div>
   <div class="lobby-deco d2">♦♣</div>
   <form class="panel" id="gabung">
-    <div class="lobby-badge">♠ ♥ BOBOIBOY ♦ ♣</div>
+    <div class="lobby-badge">♠ ♥ VIP Table • 4 Players ♦ ♣</div>
     <h2>Remi Cekih</h2>
-    <p>Susun Seri &amp; ADMIN ADALAH RAJA DAN MEMBER ADALAH KACUNG.</p>
+    <p>Susun Seri &amp; Tris dengan presisi. Tantang 3 Bot cerdas secara instan atau buat meja online bersama teman.</p>
     <label>Nama Pemain
       <input id="nama" maxlength="12" placeholder="Masukkan namamu..." autocomplete="off">
     </label>
@@ -818,13 +869,17 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;',
 function syncViewportScale() {
   const vw = window.innerWidth || 1024;
   const vh = window.innerHeight || 768;
-  const byW = vw * (vw < 520 ? 0.092 : 0.056);
-  const byH = vh * (vh < 500 ? 0.08 : 0.078);
-  const cw = Math.max(30, Math.min(68, Math.min(byW, byH)));
-  const mw = Math.max(21, Math.round(cw * 0.56));
+  const isPortraitMobile = vw <= 640 && vh > 480;
+  const byW = vw * (isPortraitMobile ? 0.155 : (vw < 520 ? 0.105 : 0.056));
+  const byH = vh * (isPortraitMobile ? 0.092 : (vh < 500 ? 0.082 : 0.078));
+  const minCw = isPortraitMobile ? 52 : 34;
+  const cw = Math.max(minCw, Math.min(72, Math.min(byW, byH)));
+  const hcw = isPortraitMobile ? Math.max(62, Math.min(78, Math.round(vw * 0.175))) : cw;
+  const mw = Math.max(isPortraitMobile ? 34 : 23, Math.round(cw * 0.62));
   document.documentElement.style.setProperty('--cw', cw.toFixed(1) + 'px');
+  document.documentElement.style.setProperty('--hcw', hcw.toFixed(1) + 'px');
   document.documentElement.style.setProperty('--mw', mw + 'px');
-  return { cw, mw, vw, vh };
+  return { cw, hcw, mw, vw, vh };
 }
 
 function getCardMetrics() {
@@ -1260,7 +1315,7 @@ function art(c) {
       ${tx(50,112,13,'JOKER','font-family="Georgia,serif" font-weight="bold" fill="#1d2326" letter-spacing="2"')}</svg>`;
   }
   const col = c.suit === 'H' || c.suit === 'D' ? '#c0272d' : '#1d2326', g = SIM[c.suit], r = LBL(c.rank);
-  const idx = tx(15, 19, r.length > 1 ? 17 : 21, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + tx(15, 39, 19, g, `fill="${col}"`);
+  const idx = tx(18, 21, r.length > 1 ? 21 : 25, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + tx(18, 43, 22, g, `fill="${col}"`);
   let body;
   if (c.rank === 14) body = tx(50, 70, 60, g, `fill="${col}"`);
   else if (c.rank >= 11) {
@@ -2078,7 +2133,7 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
 }
 
 function render() {
-  const { cw, mw, vw, vh } = syncViewportScale();
+  const { cw, hcw, mw, vw, vh } = syncViewportScale();
   const ch = cw * 1.42;
 
   const P = S.players, me = S.me, play = S.phase === 'play', lobby = S.phase === 'lobby';
@@ -2125,13 +2180,13 @@ function render() {
   const handBoxW = Math.max(200, ($('felt').clientWidth || vw) - 24);
   const gapPx = vw < 520 ? 7 : 11;
   const gapCount = isOverflow ? 0 : gaps.size;
-  let overlapPx = -(cw * 0.30);
+  let overlapPx = -(hcw * 0.30);
   if (handSorted.length > 1) {
-    const defaultNeeded = cw + (handSorted.length - 1) * (cw * 0.70) + gapCount * gapPx;
+    const defaultNeeded = hcw + (handSorted.length - 1) * (hcw * 0.70) + gapCount * gapPx;
     if (defaultNeeded > handBoxW) {
-      const minStep = Math.min(26, cw * 0.46);
-      const step = Math.max(minStep, (handBoxW - cw - gapCount * gapPx) / (handSorted.length - 1));
-      overlapPx = step - cw;
+      const minStep = Math.min(30, hcw * 0.44);
+      const step = Math.max(minStep, (handBoxW - hcw - gapCount * gapPx) / (handSorted.length - 1));
+      overlapPx = step - hcw;
     }
   }
   tanganEl.style.setProperty('--overlap', overlapPx.toFixed(1) + 'px');
