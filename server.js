@@ -102,6 +102,14 @@ function broadcast(room) {
   });
 }
 
+function broadcastNotice(room, msg) {
+  for (const pl of room.players) {
+    if (pl && !pl.isBot && pl.ws && pl.ws.readyState === WebSocket.OPEN) {
+      pl.ws.send(JSON.stringify({ t: 'notice', msg }));
+    }
+  }
+}
+
 function err(player, msg) {
   if (player && player.ws && player.ws.readyState === WebSocket.OPEN) {
     player.ws.send(JSON.stringify({ t: 'err', msg }));
@@ -500,7 +508,7 @@ function scheduleBotIfNeeded(room) {
   }, 800);
 }
 
-function detachSocketFromRoom(ws) {
+function detachSocketFromRoom(ws, reason = 'disconnect') {
   const room = ws._room;
   const p = ws._player;
   ws._room = null;
@@ -509,26 +517,33 @@ function detachSocketFromRoom(ws) {
   const idx = room.players.indexOf(p);
   if (idx === -1) return;
 
+  const origName = p.originalName || p.name;
   if (room.phase === 'lobby') {
     room.players.splice(idx, 1);
     if (!room.players.some((pl) => !pl.isBot)) {
       clearRoomTimers(room);
       rooms.delete(room.code);
     } else {
-      room.log = `${p.name} keluar dari meja.`;
+      const msg = `${origName} keluar dari meja.`;
+      room.log = msg;
       broadcast(room);
+      broadcastNotice(room, msg);
     }
   } else {
     p.ws = null;
     p.micOn = false;
     p.isBot = true;
-    p.name = `Bot ${p.originalName || p.name}`.slice(0, 12);
+    p.name = `Bot ${origName}`.slice(0, 12);
     if (!room.players.some((pl) => !pl.isBot)) {
       clearRoomTimers(room);
       rooms.delete(room.code);
     } else {
-      room.log = `${p.name} menggantikan pemain yang terputus.`;
+      const msg = reason === 'leave'
+        ? `${origName} keluar dari meja — digantikan oleh ${p.name}.`
+        : `${origName} terputus — ${p.name} menggantikan sementara.`;
+      room.log = msg;
       broadcast(room);
+      broadcastNotice(room, msg);
       scheduleBotIfNeeded(room);
     }
   }
@@ -604,6 +619,7 @@ function handleMessage(ws, raw) {
     ws._player = target;
     room.log = `${target.name} kembali terhubung ke meja.`;
     broadcast(room);
+    broadcastNotice(room, room.log);
     return;
   }
 
@@ -614,7 +630,7 @@ function handleMessage(ws, raw) {
   if (pIdx === -1) return;
 
   if (m.t === 'leave') {
-    detachSocketFromRoom(ws);
+    detachSocketFromRoom(ws, 'leave');
     return;
   }
 

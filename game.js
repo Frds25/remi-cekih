@@ -232,80 +232,59 @@ function isValidTwoCardWait(pair, hasAnySeri) {
   return false;
 }
 
+function findWinningWaits(hand, tableMelds, playerRef) {
+  if (!Array.isArray(hand) || hand.length < 1 || hand.length > 7) return [];
+  const simPlayer = {
+    hand,
+    melds: tableMelds || [],
+    cekih: true
+  };
+  const ownIds = new Set([
+    ...hand.map((c) => c.id),
+    ...(tableMelds || []).flat().map((c) => c.id)
+  ]);
+  const waits = [];
+  for (const s of SUITS) {
+    for (let r = 2; r <= 14; r++) {
+      const candId = `${rankLabel(r)}${s}`;
+      if (ownIds.has(candId)) continue;
+      const cand = { id: candId, rank: r, suit: s };
+      if (findDiscardWin(simPlayer, cand)) {
+        waits.push(cand);
+      }
+    }
+  }
+  return waits;
+}
+
 function isCekihHandValid(player) {
   if (!player || !Array.isArray(player.hand)) return false;
-  const hand = player.hand;
-  if (hand.length < 1 || hand.length > 7) return false;
-  const alreadyHasSeri = hasSeri(player);
-  const meldSets = findValidMeldSets(hand);
-  for (const ms of meldSets) {
-    const leftover = [];
-    for (let j = 0; j < hand.length; j++) {
-      if ((ms.mask & (1 << j)) === 0) leftover.push(hand[j]);
-    }
-    const hasAnySeri = alreadyHasSeri || ms.hasSeri;
-    const totalMeldsCount = player.melds.length + ms.melds.length;
-    if (!hasAnySeri || totalMeldsCount < 1) continue;
-    if (leftover.length === 0 && totalMeldsCount >= 1) return true;
-    if (leftover.length === 1) return true;
-    if (leftover.length === 2 && isValidTwoCardWait(leftover, hasAnySeri)) return true;
-  }
-  return false;
+  if (player.hand.length < 1 || player.hand.length > 7) return false;
+  return findWinningWaits(player.hand, player.melds, player).length > 0;
 }
 
 function findCekihPlans(player, lock, preferredDiscardId = null) {
   if (!player || lock || player.cekih) return [];
   const hand = player.hand;
-  const alreadyHasSeri = hasSeri(player);
-  const allPlans = [];
-
   if (hand.length < 2 || hand.length > 8) return [];
 
+  const allPlans = [];
   for (let i = 0; i < hand.length; i++) {
     const disc = hand[i];
     if (disc.rank === 0) continue;
+    if (preferredDiscardId && disc.id !== preferredDiscardId) continue;
 
     const rem = hand.filter((_, idx) => idx !== i);
     if (rem.length > 7) continue;
 
-    const meldSets = findValidMeldSets(rem);
-    for (const ms of meldSets) {
-      const leftover = [];
-      for (let j = 0; j < rem.length; j++) {
-        if ((ms.mask & (1 << j)) === 0) leftover.push(rem[j]);
-      }
-
-      const hasAnySeri = alreadyHasSeri || ms.hasSeri;
-      const totalMeldsCount = player.melds.length + ms.melds.length;
-      if (!hasAnySeri || totalMeldsCount < 1) continue;
-
-      if (leftover.length === 0) {
-        allPlans.push({
-          discardCard: disc,
-          autoMelds: ms.melds,
-          waitingCards: []
-        });
-      } else if (leftover.length === 1) {
-        allPlans.push({
-          discardCard: disc,
-          autoMelds: ms.melds,
-          waitingCards: leftover
-        });
-      } else if (leftover.length === 2 && isValidTwoCardWait(leftover, hasAnySeri)) {
-        allPlans.push({
-          discardCard: disc,
-          autoMelds: ms.melds,
-          waitingCards: leftover
-        });
-      }
+    const waits = findWinningWaits(rem, player.melds, player);
+    if (waits.length > 0) {
+      allPlans.push({
+        discardCard: disc,
+        autoMelds: [],
+        waitingCards: waits
+      });
     }
-  }
-
-  if (preferredDiscardId) {
-    const filtered = allPlans.filter((pl) => pl.discardCard && pl.discardCard.id === preferredDiscardId);
-    if (!filtered.length) return [];
-    filtered.sort((a, b) => b.waitingCards.length - a.waitingCards.length);
-    return filtered;
   }
 
   allPlans.sort((a, b) => b.waitingCards.length - a.waitingCards.length);

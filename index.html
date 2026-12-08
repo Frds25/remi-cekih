@@ -1275,7 +1275,7 @@ function art(c) {
 }
 const face = (c, x = '', ex = '') => `<div role="button" tabindex="0" class="card ${c.hidden ? 'tertutup-overflow ' : ''}${x}" data-id="${c.id}" ${ex}>${art(c)}</div>`;
 const kirim = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-function pesan(t) { const el = $('pesan'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 4000); }
+function pesan(t, isInfo = false) { const el = $('pesan'); el.textContent = t; el.style.background = isInfo ? 'rgba(14,26,20,.96)' : 'var(--rubi)'; el.style.borderColor = isInfo ? 'var(--emas)' : 'rgba(255,255,255,.25)'; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 4200); }
 
 // ---------- Mesin Animasi Kartu 3D Smooth (60fps) ----------
 const SYM_TO_SUIT = { '♠':'S', '♥':'H', '♦':'D', '♣':'C' };
@@ -1524,10 +1524,37 @@ function updateMicButtonUI() {
   const btn = $('bMic');
   if (!btn) return;
   const hasHumanPeers = (S.players || []).some((pl, i) => i !== S.me && !pl.isBot);
-  btn.disabled = !ws || !S.players.length || !hasHumanPeers;
+  btn.disabled = !ws || !S.players.length;
+  btn.style.opacity = hasHumanPeers ? '' : '0.55';
   btn.classList.toggle('mic-on', micActive);
   btn.textContent = micActive ? '🎤 Mic ON' : '🎤 Mic';
-  btn.title = hasHumanPeers ? 'Nyalakan/Matikan Mikrofon' : 'Mic hanya aktif saat bermain bersama pemain manusia online';
+  btn.title = hasHumanPeers ? 'Nyalakan/Matikan Mikrofon' : 'Mic aktif saat ada teman manusia di meja online';
+}
+
+function syncRtcPeers() {
+  if (!S.players || !S.players.length) return;
+  // Tutup peer yang sudah jadi bot atau keluar
+  for (const [idx, entry] of [...rtcPeers.entries()]) {
+    const pl = S.players[idx];
+    if (!pl || pl.isBot || idx === S.me) {
+      try { entry.pc.close(); } catch {}
+      if (entry.audioEl) entry.audioEl.remove();
+      rtcPeers.delete(idx);
+    }
+  }
+  // Jika mic kita sedang aktif, pastikan semua teman manusia baru terhubung
+  if (micActive && localMicStream) {
+    S.players.forEach((pl, idx) => {
+      if (idx === S.me || pl.isBot) return;
+      const entry = getOrCreatePeer(idx);
+      const senders = entry.pc.getSenders();
+      for (const track of localMicStream.getTracks()) {
+        if (!senders.some(s => s.track === track)) {
+          entry.pc.addTrack(track, localMicStream);
+        }
+      }
+    });
+  }
 }
 
 function getOrCreatePeer(peerIdx) {
@@ -1554,7 +1581,7 @@ function getOrCreatePeer(peerIdx) {
     }
   };
 
-  pc.ontrack = ({ streams }) => {
+  pc.ontrack = ({ track, streams }) => {
     if (!entry.audioEl) {
       const aud = document.createElement('audio');
       aud.autoplay = true;
@@ -1563,8 +1590,9 @@ function getOrCreatePeer(peerIdx) {
       $('rtcAudioContainer').appendChild(aud);
       entry.audioEl = aud;
     }
-    if (streams && streams[0]) {
-      entry.audioEl.srcObject = streams[0];
+    const stream = (streams && streams[0]) ? streams[0] : (track ? new MediaStream([track]) : null);
+    if (stream) {
+      entry.audioEl.srcObject = stream;
       entry.audioEl.muted = mutedPeers.has(peerIdx);
       entry.audioEl.play().catch(() => {});
     }
@@ -1698,6 +1726,10 @@ function sambungWS(onOpenFn) {
       try { sessionStorage.setItem('remi_session', JSON.stringify(sessionInfo)); } catch {}
       return;
     }
+    if (m.t === 'notice') {
+      pesan(m.msg, true);
+      return;
+    }
     if (m.t === 'err') {
       pesan(m.msg);
       const tumpukEl = document.querySelector('#pusat .tumpuk');
@@ -1771,6 +1803,7 @@ function sambungWS(onOpenFn) {
       lastRound = S.round;
 
       render();
+      syncRtcPeers();
       if (!wasMyTurn && S.phase === 'play' && S.turn === S.me && !roundChanged) {
         bunyi('giliran');
       }
@@ -2866,6 +2899,11 @@ $('bUrut').onclick = () => {
   render();
 };
 $('bMic').onclick = toggleMic;
+document.addEventListener('pointerdown', () => {
+  document.querySelectorAll('#rtcAudioContainer audio').forEach(a => {
+    if (a.paused && a.srcObject) a.play().catch(() => {});
+  });
+}, { passive: true });
 $('bSuara').onclick = () => {
   suaraAktif = !suaraAktif;
   $('bSuara').textContent = suaraAktif ? '🔊 Suara' : '🔇 Bisukan';
