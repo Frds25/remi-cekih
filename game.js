@@ -400,8 +400,12 @@ function getCekihSyncInfo(player, discard, deadCards, lock) {
 
 function getPurpleIdsForPlayer(room, pIdx) {
   const p = room.players[pIdx];
-  if (!p || !p.cekih) return [];
-  return room.discard.filter((c) => findDiscardWin(p, c)).map((c) => c.id);
+  if (!p || !p.cekih || !room.lastDiscard) return [];
+  const prevIdx = (pIdx + 3) % 4; // P4->P1, P1->P2, P2->P3, P3->P4
+  if (room.lastDiscard.byIdx !== prevIdx) return [];
+  const card = room.discard.find((c) => c.id === room.lastDiscard.cardId);
+  if (!card) return [];
+  return findDiscardWin(p, card) ? [card.id] : [];
 }
 
 function evaluatePlayerStatus(room, pIdx) {
