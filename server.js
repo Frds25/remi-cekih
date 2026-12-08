@@ -506,7 +506,7 @@ function scheduleBotIfNeeded(room) {
         advanceTurn(room);
       }
     }
-  }, 800);
+  }, 550);
 }
 
 function detachSocketFromRoom(ws, reason = 'disconnect') {
