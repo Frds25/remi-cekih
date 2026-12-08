@@ -2419,7 +2419,7 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
     : '';
   const cekihUI = (p.cekih || micBadge) ? `<div class="status-row">${p.cekih ? '<span class="badge">CEKIH!</span><span class="tutupan-slot" title="Kartu Tutupan"></span>' : ''}${micBadge}</div>` : '';
   return `${turnBadge}<div class="seat-ident"><div class="avatar ${speakingPeers.has(i) ? 'speaking' : ''}" style="background:${PAL[i]}">${esc([...p.name.replace(/^Bot /, '')][0] || '?')}</div>
-    <div><div class="nama">${esc(p.name)}</div><div class="skor">${p.score} • ${p.n} kartu${p.deadPenalty ? ` • mati -${p.deadPenalty}` : ''}</div></div>${cekihUI}</div>
+    <div><div class="nama">P${i + 1} • ${esc(p.name)}</div><div class="skor">${p.score} • ${p.n} kartu${p.deadPenalty ? ` • mati -${p.deadPenalty}` : ''}</div></div>${cekihUI}</div>
     <div class="kipas">${Array.isArray(p.openHand) && p.openHand.length
       ? p.openHand.map(c => face(c, 'mini')).join('')
       : (Array.isArray(p.openHand) ? '<span class="kecil" style="opacity:.7">Tutup</span>' : '<i class="mb"></i>'.repeat(Math.min(p.n, 8)))}</div>
@@ -2448,7 +2448,7 @@ function render() {
   const selectedSingleCard = (mine && S.step === 'act' && sel.size === 1) ? S.hand.find(c => c.id === [...sel][0]) : null;
 
   $('log').textContent = S.code ? `Meja ${S.code} • Ronde ${S.round || 0} — ${S.log}` : S.log;
-  setHtmlIfChanged($('skor'), P.map((p, i) => `<span class="chip ${play && S.turn===i ? 'giliran' : ''}"><i class="dot" style="background:${PAL[i]}"></i>${esc(p.name)} <b>${p.score}</b></span>`).join(''));
+  setHtmlIfChanged($('skor'), P.map((p, i) => `<span class="chip ${play && S.turn===i ? 'giliran' : ''}"><i class="dot" style="background:${PAL[i]}"></i><b>P${i + 1}</b> ${esc(p.name)} <b>${p.score}</b></span>`).join(''));
 
   for (let i = 0; i < 4; i++) {
     const rel = (i - me + 4) % 4; if (!rel) continue;
@@ -2467,7 +2467,7 @@ function render() {
   const seriPill = play && mp ? `<span class="status-pill ${estTmp.hasSeri ? 'ok' : 'warn'}">${estTmp.hasSeri ? 'Seri ✓' : 'Belum Seri'} • ${estValTmp >= 0 ? '+' + estValTmp : estValTmp}</span>` : '';
   const clearSelBtn = sel.size > 0 ? `<button type="button" class="btn-mini" id="bBatalPilih" title="Batalkan pilihan kartu">Batal (${sel.size})</button>` : '';
   $('sayaInfo').innerHTML = mp ? `${myTurnBadge}<div class="avatar ${speakingPeers.has(me) ? 'speaking' : ''}" style="background:${PAL[me]}">${esc([...mp.name][0] || '?')}</div>
-    <div><div class="nama">${esc(mp.name)} (kamu) • ${mp.score} poin${mp.deadPenalty ? ` • mati -${mp.deadPenalty}` : ''}</div></div>${seriPill}${clearSelBtn}${myCekihUI}`
+    <div><div class="nama">P${me + 1} • ${esc(mp.name)} (kamu) • ${mp.score} poin${mp.deadPenalty ? ` • mati -${mp.deadPenalty}` : ''}</div></div>${seriPill}${clearSelBtn}${myCekihUI}`
     : '<div class="avatar kosong">+</div><div class="nama">Kamu</div>';
   const bBatal = $('bBatalPilih');
   if (bBatal) bBatal.onclick = () => { sel.clear(); bunyi('klik'); render(); };
@@ -2538,8 +2538,8 @@ function render() {
       const pl = P[idx];
       if (!pl) return `<span class="seat-pill">Kursi ${idx + 1} kosong</span>`;
       return pl.ready
-        ? `<span class="seat-pill ok">✓ ${esc(pl.name)} (Siap)</span>`
-        : `<span class="seat-pill" style="border-color:rgba(222,176,86,.5);color:var(--emas)">⏳ ${esc(pl.name)}</span>`;
+        ? `<span class="seat-pill ok">✓ P${idx + 1} ${esc(pl.name)} (Siap)</span>`
+        : `<span class="seat-pill" style="border-color:rgba(222,176,86,.5);color:var(--emas)">⏳ P${idx + 1} ${esc(pl.name)}</span>`;
     }).join('');
     $('pusat').innerHTML = `<div class="lobby-placard">
       <div class="kecil">Kode Meja Online</div>
@@ -2667,7 +2667,7 @@ function render() {
   $('bTurun').disabled = !(draw || act);
   $('bDiscard').disabled = !(act || isOverflow);
   $('bDiscard').textContent = isOverflow ? 'Buang Kelebihan' : (onlyJokersLeft ? 'Lewati (Joker)' : 'Buang');
-  $('bToom').disabled = !(act || (mp && mp.cekih && purpleSet.size > 0));
+  $('bToom').disabled = !((act && sp.toom) || (mp && mp.cekih && purpleSet.size > 0));
   $('bCekih').disabled = !(act && mp && !mp.cekih && sp.cekih && !isOverflow);
 
   $('bTurun').classList.toggle('siap', !!(act && S.hand.length > 7));
