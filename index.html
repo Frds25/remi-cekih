@@ -578,10 +578,11 @@
   #bannerRonde.tampil { opacity:1; transform:translate(-50%, -50%) scale(1); }
 
   #pesan {
-    position:fixed; left:50%; bottom:16px; transform:translateX(-50%);
-    background:var(--rubi); color:#fff; padding:8px 16px; border-radius:10px;
-    border:1px solid rgba(255,255,255,.25); box-shadow:0 10px 26px rgba(0,0,0,.6);
-    display:none; z-index:160; max-width:90vw; font-size:.84rem; font-weight:600;
+    position:fixed; left:50%; top:54px; transform:translateX(-50%);
+    background:var(--rubi); color:#fff; padding:7px 14px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.28); box-shadow:0 8px 22px rgba(0,0,0,.65);
+    display:none; z-index:160; max-width:92vw; font-size:.8rem; font-weight:600;
+    text-align:center; pointer-events:none;
   }
 
   /* VIP Lounge Lobby Screen */
@@ -1101,7 +1102,7 @@ initListbox();
 // ---------- Logika Lokal, Prioritas Seri & Susunan ----------
 let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer, autoDir = 'seri', manualOrder = [], dragId = null, dropPlan = null;
 let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, myPendingDiscard = null, myPendingMelds = [];
-let sessionInfo = null, manualLeave = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null;
+let sessionInfo = null, manualLeave = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
 const hiddenHandIds = new Set();
 let hideAllHandsForDeal = false;
 const SO = { S:0, H:1, D:2, C:3 };
@@ -1383,7 +1384,7 @@ function art(c) {
 }
 const face = (c, x = '', ex = '') => `<div role="button" tabindex="0" class="card ${c.hidden ? 'tertutup-overflow ' : ''}${x}" data-id="${c.id}" ${ex}>${art(c)}</div>`;
 const kirim = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-function pesan(t, isInfo = false) { const el = $('pesan'); el.textContent = t; el.style.background = isInfo ? 'rgba(14,26,20,.96)' : 'var(--rubi)'; el.style.borderColor = isInfo ? 'var(--emas)' : 'rgba(255,255,255,.25)'; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 4200); }
+function pesan(t, isInfo = false) { const el = $('pesan'); el.textContent = t; el.style.background = isInfo ? 'rgba(14,26,20,.96)' : 'var(--rubi)'; el.style.borderColor = isInfo ? 'var(--emas)' : 'rgba(255,255,255,.25)'; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 2800); }
 
 // ---------- Mesin Animasi Kartu 3D Smooth (60fps) ----------
 const SYM_TO_SUIT = { '♠':'S', '♥':'H', '♦':'D', '♣':'C' };
@@ -1887,6 +1888,7 @@ function sambungWS(onOpenFn) {
       return;
     }
     if (m.t === 'err') {
+      pendingClearSel = false;
       pesan(m.msg);
       const tumpukEl = document.querySelector('#pusat .tumpuk');
       if (tumpukEl) tumpukEl.classList.remove('menarik');
@@ -1922,6 +1924,7 @@ function sambungWS(onOpenFn) {
       });
 
       S = m;
+      if (pendingClearSel) { sel.clear(); pendingClearSel = false; }
       const validIds = new Set(S.hand.map(c => c.id));
       for (const id of [...sel]) if (!validIds.has(id)) sel.delete(id);
       if (selectedPurpleId && !(S.purpleIds || []).includes(selectedPurpleId)) selectedPurpleId = null;
@@ -2542,8 +2545,8 @@ function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
     srcPt = pusatRect(srcEl || $('tangan'), cw, ch);
   }
   myPendingMelds = [srcPt];
+  pendingClearSel = true;
   kirim({ t:'extend', owner: ownerIdx, meld: meldIdx, id: cardId });
-  sel.clear();
 }
 
 function buangKartuById(chosenId, srcPt = null) {
@@ -2560,8 +2563,8 @@ function buangKartuById(chosenId, srcPt = null) {
   }
   const execDiscard = () => {
     myPendingDiscard = { cardId: chosenId, pt: srcPt, isOverflow: false };
+    pendingClearSel = true;
     kirim({ t:'discard', id: chosenId });
-    sel.clear();
   };
 
   if (S.hand.length - 1 > 7) {
@@ -3226,7 +3229,7 @@ $('bTurun').onclick = () => {
     const el = document.querySelector(`#tangan .card[data-id="${id}"]`);
     return pusatRect(el || $('tangan'), cw, ch);
   });
-  kirim({ t:'meld', ids:ids() }); sel.clear();
+  pendingClearSel = true; kirim({ t:'meld', ids:ids() });
 };
 $('bDiscard').onclick = () => {
   if (S.step === 'act' && S.hand.length > 0 && S.hand.every((c) => c.rank === 0)) {
@@ -3243,8 +3246,8 @@ $('bDiscard').onclick = () => {
     const idx = S.hand.findIndex(c => c.id === chosenId);
     if (idx === -1) return pesan('Pilih 1 kartu tertutup untuk dibuang.');
     myPendingDiscard = { cardId: chosenId, pt: pusatRect(srcEl || $('tangan'), cw, ch), isOverflow: true };
+    pendingClearSel = true;
     kirim({ t:'overflow_discard', index: idx });
-    sel.clear();
     return;
   }
 
@@ -3258,13 +3261,13 @@ $('bToom').onclick = () => {
     return kirim({ t:'cekih_win', cardId: targetId });
   }
   if (sel.size > 1) return pesan('Pilih 1 kartu Tutupan, atau kosongkan pilihan agar dipilih otomatis.');
-  kirim({ t:'ngetoom', id:ids()[0] }); sel.clear();
+  pendingClearSel = true; kirim({ t:'ngetoom', id:ids()[0] });
 };
 $('bCekih').onclick = () => {
   bunyi('cekih');
   const chosenId = sel.size === 1 ? ids()[0] : undefined;
+  pendingClearSel = true;
   kirim({ t:'cekih', id: chosenId });
-  sel.clear();
 };
 
 setInterval(() => {
