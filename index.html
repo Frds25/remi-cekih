@@ -1193,6 +1193,7 @@
   .profile-name-input:focus { border-color: #54E98A; }
   .profile-sub { font-size: .68rem; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
   .profile-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .profile-stats-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-box {
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
     padding: 6px 4px; text-align: center;
@@ -2881,11 +2882,9 @@ function renderProfileCard() {
   const bAv = $('bGantiAvatar');
   if (bAv) bAv.onclick = () => $('avatarFileInput')?.click();
   box.innerHTML = `
-    <div class="profile-stats-grid">
+    <div class="profile-stats-grid two-col">
       <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Main</div></div>
       <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate</div></div>
-      <div class="stat-box"><div class="stat-val">${localProfile.cekih || 0} / ${localProfile.ngetoom || 0}</div><div class="stat-lbl">Cekih/Toom</div></div>
-      <div class="stat-box"><div class="stat-val">${localProfile.bestScore || 0}</div><div class="stat-lbl">Rekor</div></div>
     </div>`;
 }
 
@@ -4861,17 +4860,12 @@ function bukaProfilPemain(idx) {
     const srv = pl.stats || {};
     const rp = isMe ? Math.max(srv.roundsPlayed || 0, localProfile.roundsPlayed || 0) : (srv.roundsPlayed || 0);
     const w = isMe ? Math.max(srv.wins || 0, localProfile.wins || 0) : (srv.wins || 0);
-    const ck = isMe ? Math.max(srv.cekih || 0, localProfile.cekih || 0) : (srv.cekih || 0);
-    const nt = isMe ? Math.max(srv.ngetoom || 0, localProfile.ngetoom || 0) : (srv.ngetoom || 0);
-    const bs = isMe ? Math.max(srv.bestScore || 0, localProfile.bestScore || 0) : (srv.bestScore || 0);
     const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
     statsHtml = `<div class="ingame-prof-section">
-      <div class="ingame-prof-title">Statistik Global</div>
-      <div class="profile-stats-grid">
+      <div class="ingame-prof-title">Statistik Pemain</div>
+      <div class="profile-stats-grid two-col">
         <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Main</div></div>
-        <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate (${w})</div></div>
-        <div class="stat-box"><div class="stat-val">${ck} / ${nt}</div><div class="stat-lbl">Cekih/Toom</div></div>
-        <div class="stat-box"><div class="stat-val">${bs}</div><div class="stat-lbl">Rekor Skor</div></div>
+        <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate</div></div>
       </div>
     </div>`;
   }
