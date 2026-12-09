@@ -1746,6 +1746,40 @@ function cardBaseVal(rank) {
   return 5;
 }
 
+function cariMeldVisualBerurutan(cards, tableHasSeri) {
+  const n = cards.length;
+  const cands = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 3; j <= Math.min(n, i + 9); j++) {
+      const slice = cards.slice(i, j);
+      if (cekMeldLokal(slice)) {
+        const isSeri = isSeriLokal(slice);
+        let mask = 0;
+        for (let k = i; k < j; k++) mask |= (1 << k);
+        const weight = ((isSeri || tableHasSeri) ? 10000 : 100) + slice.length * 100 + (isSeri ? 50 : 0);
+        cands.push({ start: i, end: j, mask, cards: slice, isSeri, weight });
+      }
+    }
+  }
+  const memo = new Map();
+  function solve(idx) {
+    if (idx >= n) return { score: 0, list: [] };
+    if (memo.has(idx)) return memo.get(idx);
+    let best = solve(idx + 1);
+    for (const c of cands) {
+      if (c.start === idx) {
+        const sub = solve(c.end);
+        if (c.weight + sub.score > best.score) {
+          best = { score: c.weight + sub.score, list: [c, ...sub.list] };
+        }
+      }
+    }
+    memo.set(idx, best);
+    return best;
+  }
+  return solve(0).list;
+}
+
 function hitungEstimasiTangan(cards, tableMelds = []) {
   if (S.step === 'overflow') return { tags: new Array(cards.length).fill(-1), gaps: new Set(), nearIdx: new Set(), hasSeri: false, netScore: 0 };
   const tags = new Array(cards.length).fill(-1);
@@ -1753,21 +1787,35 @@ function hitungEstimasiTangan(cards, tableMelds = []) {
   const nearIdx = new Set();
   const groups = [];
 
+  const tableHasSeri = tableMelds.some(m => isSeriLokal(m));
   const chosenMelds = cariMeldSeriPrioritas(cards).sort((a, b) => {
     if (a.isSeri !== b.isSeri) return a.isSeri ? -1 : 1;
     return a.mask - b.mask;
   });
 
-  const hasSeri = tableMelds.some(m => isSeriLokal(m)) || chosenMelds.some(g => g.isSeri);
+  const hasSeri = tableHasSeri || chosenMelds.some(g => g.isSeri);
 
-  chosenMelds.forEach((m, gIdx) => {
-    groups.push(m.cards);
-    if (hasSeri) {
+  // Prioritaskan susunan bersebelahan (manual) untuk pewarnaan grup & celah agar kartu yang sudah ditempel tidak terpisah
+  const contigMelds = cariMeldVisualBerurutan(cards, tableHasSeri);
+  let visualMelds = [];
+  if (contigMelds.length > 0 && (tableHasSeri || contigMelds.some(m => m.isSeri))) {
+    let usedMask = 0;
+    for (const cm of contigMelds) usedMask |= cm.mask;
+    const extraNonContig = chosenMelds.filter(m => (m.mask & usedMask) === 0 && (m.isSeri || tableHasSeri));
+    visualMelds = [...contigMelds, ...extraNonContig];
+  } else {
+    visualMelds = chosenMelds;
+  }
+
+  chosenMelds.forEach((m) => groups.push(m.cards));
+
+  if (hasSeri) {
+    visualMelds.forEach((m, gIdx) => {
       for (let i = 0; i < cards.length; i++) {
         if ((m.mask & (1 << i)) !== 0) tags[i] = gIdx % 2;
       }
-    }
-  });
+    });
+  }
 
   // Tandai pasangan calon seri/tris di sisa kartu yang bersebelahan
   for (let i = 0; i < cards.length - 1; i++) {
@@ -1778,8 +1826,13 @@ function hitungEstimasiTangan(cards, tableMelds = []) {
   }
 
   for (let i = 1; i < cards.length; i++) {
-    if (tags[i] !== -1 && tags[i] !== tags[i - 1]) gaps.add(i);
-    else if (tags[i] === -1 && tags[i - 1] !== -1) gaps.add(i);
+    const tCur = tags[i], tPrev = tags[i - 1];
+    if (tCur === tPrev) continue;
+    // Jangan sisipkan celah di dalam grup yang terpisah jika salah satu kartu tidak bertetangga dengan grupnya
+    const curIsLonely = tCur !== -1 && tags[i - 1] !== tCur && tags[i + 1] !== tCur;
+    const prevIsLonely = tPrev !== -1 && tags[i - 2] !== tPrev && tags[i] !== tPrev;
+    if (curIsLonely || prevIsLonely) continue;
+    gaps.add(i);
   }
 
   let netScore = 0;
