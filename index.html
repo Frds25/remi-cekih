@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11151a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -744,22 +744,41 @@
   .overtake-tag { display: inline-block; font-size: .62rem; background: var(--danger); color: #fff; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
+  #petunjuk:empty { display: none; }
+
   @media (max-width: 640px) {
     .brand-sub { display: none; }
     .sep { display: none; }
-    #app { padding: 4px 5px; gap: 3px; }
-    header { padding: 5px 8px; gap: 4px 6px; border-radius: 8px; flex-wrap: wrap; }
+    #skor { display: none; }
+    #app {
+      padding: max(4px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
+      gap: 4px;
+    }
+    header { padding: 6px 8px; gap: 5px 6px; border-radius: 8px; flex-wrap: wrap; }
     .brand { order: 1; }
     .kanan-atas { order: 2; margin-left: auto; }
-    #log { order: 3; flex: 1 0 100%; font-size: .73rem; padding: 3px 7px; -webkit-line-clamp: 1; }
-    h1 { font-size: .95rem; }
-    #skor { justify-content: flex-start; padding: 0 2px; gap: 4px; }
-    .chip { font-size: .7rem; padding: 2px 7px; }
+    #log { order: 3; flex: 1 0 100%; font-size: .72rem; padding: 4px 8px; -webkit-line-clamp: 2; }
+    h1 { font-size: .92rem; }
+
+    /* Lobby mobile portrait */
+    .lobby-nav {
+      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+      gap: 8px;
+    }
+    .lobby-brand-text span { display: none; }
+    .lobby-brand-text b { font-size: .95rem; }
+    .lobby-logo { width: 30px; height: 30px; font-size: .92rem; }
+    .lobby-nav-actions { gap: 5px; }
+    .lobby-top-btn { padding: 6px 9px; font-size: .72rem; }
+    .lobby-main { padding: 12px 12px max(24px, env(safe-area-inset-bottom)); gap: 12px; }
+    .settings-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Meja Portrait: 3 lawan sejajar sama tinggi di atas */
     #felt {
       padding: 6px;
-      gap: 4px;
+      gap: 5px 4px;
       border-width: 3px;
-      border-radius: 14px;
+      border-radius: 12px;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
@@ -768,39 +787,71 @@
         "saya saya saya";
     }
     #seat1, #seat2, #seat3 {
-      align-self: start; justify-self: stretch;
+      align-self: stretch; justify-self: stretch;
       flex-direction: column; flex-wrap: nowrap; justify-content: flex-start;
-      padding: 4px; gap: 2px; border-radius: 8px;
+      padding: 5px 4px; gap: 3px; border-radius: 8px;
     }
-    #seat2 .seat-ident { flex-direction: column; gap: 1px; }
-    .avatar { width: 20px; height: 20px; font-size: .7rem; }
-    .nama { font-size: .68rem; }
-    .skor { font-size: .62rem; padding: 1px 5px; }
+    #seat2 .seat-ident { flex-direction: column; gap: 2px; }
+    .seat-ident { width: 100%; }
+    .avatar { width: 20px; height: 20px; font-size: .68rem; }
+    .nama { font-size: .66rem; }
+    .skor { font-size: .6rem; padding: 1px 5px; }
     .kipas { min-height: 18px; }
-    .kipas .mb { width: 14px; height: 20px; }
-    .kipas .mb + .mb { margin-left: -9px; }
-    .meld-row { max-height: 36px; gap: 3px; }
-    .meld-row .card.mini { width: 22px; height: 31px; }
+    .kipas .mb { width: 13px; height: 19px; }
+    .kipas .mb + .mb { margin-left: -8px; }
+    .meld-row {
+      width: 100%; max-height: 34px; gap: 3px;
+      flex-wrap: nowrap; justify-content: flex-start;
+      overflow-x: auto; overflow-y: hidden;
+    }
+    .meld-row .card.mini { width: 21px; height: 30px; }
     .meld-row .grup .card + .card { margin-left: -6px; }
-    .deckrow { gap: 5px; }
-    .tumpuk { width: 36px; height: 48px; margin-bottom: 9px; }
-    .tumpuk .mb { width: 32px; height: 44px; }
-    .tumpuk b { font-size: .54rem; bottom: -11px; padding: 0 4px; }
-    .kartu-mati-box { padding: 2px 6px; border-radius: 6px; }
-    .kartu-mati-header { font-size: .54rem; }
-    .kartu-mati-row { min-height: 28px; }
-    .kartu-mati-row .card.mini { width: 20px; height: 28px; }
-    .ular-wrap { padding: 4px 5px; }
+
+    /* Pusat: Buangan di atas, Kartu Mati (kiri) + Deck (kanan) rapi sejajar */
+    #pusat { gap: 5px; justify-content: space-between; }
+    .ular-wrap { padding: 4px 5px; width: 100%; }
     .ular-history-bar { padding: 2px 5px; margin-bottom: 3px; }
     .ular-history-cards .card { width: 22px; height: 31px; }
     .ular-history-cards .card + .card { margin-left: -8px; }
+    .deckrow {
+      width: 100%;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: 0;
+    }
+    .kartu-mati-box { flex: 1 1 auto; align-items: flex-start; padding: 3px 6px; border-radius: 7px; }
+    .kartu-mati-header { font-size: .56rem; }
+    .kartu-mati-row { min-height: 28px; width: 100%; }
+    .kartu-mati-row .card.mini { width: 20px; height: 28px; }
+    .tumpuk { width: 38px; height: 50px; margin-bottom: 10px; flex: 0 0 auto; }
+    .tumpuk .mb { width: 34px; height: 46px; }
+    .tumpuk b { font-size: .56rem; bottom: -12px; padding: 1px 4px; }
+
+    /* Area Pemain & Grid Aksi 3x3 yang simetris */
     .saya-kepala .avatar { display: none; }
-    #saya { padding: 5px 8px; border-radius: 10px; gap: 2px; overflow: visible; }
-    #tangan { padding: 14px 6px 3px; min-height: calc(var(--hcw)*1.42 + 18px); }
-    #aksi { width: 100%; padding: 5px; gap: 4px; border-radius: 9px; }
-    .btn { padding: 6px 9px; font-size: .75rem; min-height: 32px; border-radius: 7px; }
-    .btn.util { padding: 5px 8px; font-size: .71rem; }
-    #petunjuk { font-size: .7rem; max-height: 2.8em; }
+    #saya { padding: 5px 6px; border-radius: 10px; gap: 3px; overflow: visible; }
+    .saya-top-bar { gap: 4px 6px; }
+    #melds { max-height: 36px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; width: 100%; }
+    #tangan { padding: 10px 4px 3px; min-height: calc(var(--hcw)*1.42 + 14px); }
+    #aksi {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      padding: 6px;
+      border-radius: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 6px 4px;
+      font-size: .74rem;
+      min-height: 35px;
+      border-radius: 7px;
+      text-align: center;
+    }
+    .btn.util { padding: 5px 4px; font-size: .7rem; min-height: 31px; }
+    #petunjuk { font-size: .68rem; white-space: nowrap; text-overflow: ellipsis; }
   }
 
   @media (max-height: 480px) {
@@ -2685,11 +2736,11 @@ function render() {
   tanganEl.style.setProperty('--overlap', overlapPx.toFixed(1) + 'px');
   tanganEl.style.setProperty('--gap', gapPx + 'px');
 
-  const maxSpreadDeg = vw <= 640 ? 8 : 24;
+  const maxSpreadDeg = vw <= 640 ? 4 : 24;
   const rotStep = handSorted.length > 1
     ? Math.min(vw < 520 ? 2.8 : 3.6, maxSpreadDeg / (handSorted.length - 1))
     : 0;
-  const maxArcPx = vw <= 640 ? 4 : (vh < 560 ? 6 : 13);
+  const maxArcPx = vw <= 640 ? 2 : (vh < 560 ? 6 : 13);
   const normMid = Math.max(1, mid);
 
   tanganEl.innerHTML = handSorted.map((c, i) => {
