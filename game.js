@@ -41,7 +41,7 @@ function createDeck() {
 }
 
 function cardBaseVal(r) {
-  if (r === 0) return 0;
+  if (r === 0) return 250;
   if (r === 14) return 15;
   if (r >= 11) return 10;
   return 5;
