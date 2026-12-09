@@ -1169,6 +1169,34 @@
   .room-mode-pill { font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; letter-spacing: .2px; white-space: nowrap; }
   .room-mode-pill.online { background: rgba(56,189,248,.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,.32); }
   .room-mode-pill.ai { background: rgba(251,191,36,.14); color: #fde68a; border: 1px solid rgba(251,191,36,.32); }
+  .avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  .profile-head { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+  .profile-avatar-btn {
+    position: relative; width: 48px; height: 48px; border-radius: 50%; flex: none;
+    border: 2px solid rgba(84,233,138,.45); background: var(--surface-2); color: var(--text);
+    display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; cursor: pointer; overflow: hidden; padding: 0;
+  }
+  .profile-avatar-btn:hover { border-color: #54E98A; }
+  .profile-avatar-edit {
+    position: absolute; inset: auto 0 0 0; background: rgba(0,0,0,.68); color: #fff;
+    font-size: .56rem; font-weight: 700; text-align: center; padding: 2px 0; letter-spacing: .2px;
+  }
+  .profile-meta { min-width: 0; flex: 1; }
+  .profile-name { font-weight: 700; font-size: .92rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile-sub { font-size: .68rem; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .profile-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .stat-box {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 4px; text-align: center;
+  }
+  .stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; font-size: .86rem; color: var(--text); }
+  .stat-val.pos { color: #54E98A; }
+  .stat-lbl { font-size: .6rem; color: var(--muted); margin-top: 1px; }
+  .lb-user { display: inline-flex; align-items: center; gap: 6px; }
+  .lb-av {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border-strong);
+    display: inline-grid; place-items: center; font-size: .62rem; font-weight: 700; overflow: hidden; flex: none;
+  }
   .room-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .room-actions { display: flex; gap: 5px; flex: none; }
   .btn-spectate {
@@ -1360,6 +1388,15 @@
         <div id="lobbyOnlineBox">
           <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
         </div>
+      </div>
+
+      <div class="side-card" id="lobbyProfileCard">
+        <div class="side-card-head">
+          <h3>Profil &amp; Statistik</h3>
+          <span class="side-card-sub">Tersimpan di perangkat</span>
+        </div>
+        <div id="lobbyProfileBox"></div>
+        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
       </div>
 
       <div class="side-card">
@@ -2746,10 +2783,149 @@ function detectDeviceLabel() {
   return `Perangkat (${br})`;
 }
 
+const PROFILE_KEY = 'remi_profile_v1';
+let localProfile = { avatar: '', roundsPlayed: 0, wins: 0, cekih: 0, ngetoom: 0, bestScore: 0 };
+let lastStatsRecordedKey = '';
+
+function loadLocalProfile() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+    if (raw && typeof raw === 'object') {
+      localProfile = {
+        avatar: typeof raw.avatar === 'string' ? raw.avatar : '',
+        roundsPlayed: Number(raw.roundsPlayed) || 0,
+        wins: Number(raw.wins) || 0,
+        cekih: Number(raw.cekih) || 0,
+        ngetoom: Number(raw.ngetoom) || 0,
+        bestScore: Number(raw.bestScore) || 0
+      };
+    }
+  } catch {}
+}
+function saveLocalProfile() {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(localProfile)); } catch {}
+}
+loadLocalProfile();
+
+function renderProfileCard() {
+  const box = $('lobbyProfileBox');
+  if (!box) return;
+  const dispName = ($('nama')?.value || '').trim() || detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
+  const initial = [...dispName][0] ? [...dispName][0].toUpperCase() : '?';
+  const avHtml = localProfile.avatar
+    ? `<img src="${localProfile.avatar}" alt="" class="avatar-img">`
+    : `<span>${esc(initial)}</span>`;
+  const rp = localProfile.roundsPlayed || 0;
+  const w = localProfile.wins || 0;
+  const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
+  box.innerHTML = `
+    <div class="profile-head">
+      <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
+        ${avHtml}
+        <span class="profile-avatar-edit">Foto</span>
+      </button>
+      <div class="profile-meta">
+        <div class="profile-name">${esc(dispName)}</div>
+        <div class="profile-sub">
+          <span>Menang: <b>${w}</b>/${rp} ronde</span>
+          ${localProfile.avatar ? `<button type="button" class="btn-mini" id="bHapusAvatar" style="padding:1px 6px;font-size:.6rem">Hapus Foto</button>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="profile-stats-grid">
+      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Main</div></div>
+      <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate</div></div>
+      <div class="stat-box"><div class="stat-val">${localProfile.cekih || 0} / ${localProfile.ngetoom || 0}</div><div class="stat-lbl">Cekih/Toom</div></div>
+      <div class="stat-box"><div class="stat-val">${localProfile.bestScore || 0}</div><div class="stat-lbl">Rekor</div></div>
+    </div>`;
+  const bAv = $('bGantiAvatar');
+  if (bAv) bAv.onclick = () => $('avatarFileInput')?.click();
+  const bDel = $('bHapusAvatar');
+  if (bDel) bDel.onclick = () => {
+    localProfile.avatar = '';
+    saveLocalProfile();
+    renderProfileCard();
+    syncProfileToServer();
+  };
+}
+
+function syncProfileToServer() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const namaVal = ($('nama')?.value || '').trim();
+  kirim({
+    t: 'sync_profile',
+    name: namaVal,
+    avatar: localProfile.avatar || '',
+    stats: {
+      roundsPlayed: localProfile.roundsPlayed,
+      wins: localProfile.wins,
+      cekih: localProfile.cekih,
+      ngetoom: localProfile.ngetoom,
+      bestScore: localProfile.bestScore
+    }
+  });
+}
+
+function compressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 96;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+if ($('avatarFileInput')) {
+  $('avatarFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      localProfile.avatar = dataUrl;
+      saveLocalProfile();
+      renderProfileCard();
+      syncProfileToServer();
+      pesan('Foto profil diperbarui!', true);
+    } catch {
+      pesan('Gagal memproses gambar profil.');
+    }
+  });
+}
+renderProfileCard();
+
 function sendPresenceHello() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const namaVal = ($('nama')?.value || '').trim();
-  kirim({ t: 'presence_hello', name: namaVal, device: detectDeviceLabel() });
+  kirim({
+    t: 'presence_hello',
+    name: namaVal,
+    device: detectDeviceLabel(),
+    avatar: localProfile.avatar || '',
+    stats: {
+      roundsPlayed: localProfile.roundsPlayed,
+      wins: localProfile.wins,
+      cekih: localProfile.cekih,
+      ngetoom: localProfile.ngetoom,
+      bestScore: localProfile.bestScore
+    }
+  });
 }
 
 function connectLobbyPresence() {
@@ -2780,7 +2956,7 @@ function takeoverBotRoom(code, cancel = false) {
   }
   const namaVal = $('nama').value.trim();
   try { localStorage.setItem('remi_nama', namaVal); } catch {}
-  sambungWS(() => kirim({ t: 'takeover_bot', room: code, name: namaVal, cancel: !!cancel }));
+  sambungWS(() => kirim({ t: 'takeover_bot', room: code, name: namaVal, avatar: localProfile.avatar || '', cancel: !!cancel }));
 }
 
 function renderPublicRooms() {
@@ -3190,6 +3366,25 @@ function sambungWS(onOpenFn) {
           tampilBanner(S.log);
         }
 
+        if (wasPlay && (S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary) {
+          const recKey = `${S.code}_${S.round}`;
+          if (!S.isSpectator && S.me >= 0 && S.round && lastStatsRecordedKey !== recKey) {
+            lastStatsRecordedKey = recKey;
+            const sum = S.roundSummary;
+            const mySum = (sum.players || [])[S.me];
+            localProfile.roundsPlayed = (localProfile.roundsPlayed || 0) + 1;
+            if (sum.winnerIdx === S.me) {
+              localProfile.wins = (localProfile.wins || 0) + 1;
+              if (sum.mode === 'cekih') localProfile.cekih = (localProfile.cekih || 0) + 1;
+              if (sum.mode === 'ngetoom') localProfile.ngetoom = (localProfile.ngetoom || 0) + 1;
+            }
+            if (mySum && typeof mySum.newScore === 'number' && mySum.newScore > (localProfile.bestScore || 0)) {
+              localProfile.bestScore = mySum.newScore;
+            }
+            saveLocalProfile();
+            renderProfileCard();
+          }
+        }
         if (wasPlay && (S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
           clearTimeout(revealTimer);
           clearInterval(revealInterval);
@@ -3304,7 +3499,7 @@ function gabung(bots) {
   manualLeave = false;
   showRoomSplash(bots, $('kode').value);
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
-  sambungWS(() => kirim({ t:'join', name:$('nama').value, room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
+  sambungWS(() => kirim({ t:'join', name:$('nama').value, avatar: localProfile.avatar || '', room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
 }
 function tutupTopModal() {
   const modal = $('topModal');
@@ -3352,7 +3547,7 @@ async function muatTopPemain() {
       <thead><tr><th>#</th><th>Pemain</th><th>Menang</th><th>Cekih / Toom</th><th>Rekor Skor</th></tr></thead>
       <tbody>${list.map((p, i) => `<tr>
         <td><b>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</b></td>
-        <td><b>${esc(p.name)}</b></td>
+        <td><span class="lb-user"><span class="lb-av">${p.avatar ? `<img src="${p.avatar}" alt="" class="avatar-img">` : esc([...p.name][0] || '?')}</span><b>${esc(p.name)}</b></span></td>
         <td class="pos">${p.wins}×</td>
         <td>${p.cekih || 0} / ${p.ngetoom || 0}</td>
         <td>${p.bestScore}</td>
@@ -3378,7 +3573,7 @@ async function muatLobbyLeaderboard() {
       <thead><tr><th>#</th><th>Pemain</th><th>Menang</th><th>Rekor</th></tr></thead>
       <tbody>${list.map((p, i) => `<tr>
         <td><b>${i + 1}</b></td>
-        <td><b>${esc(p.name)}</b></td>
+        <td><span class="lb-user"><span class="lb-av">${p.avatar ? `<img src="${p.avatar}" alt="" class="avatar-img">` : esc([...p.name][0] || '?')}</span><b>${esc(p.name)}</b></span></td>
         <td class="pos">${p.wins}×</td>
         <td>${p.bestScore}</td>
       </tr>`).join('')}</tbody>
@@ -3440,7 +3635,7 @@ function gruppHTML(m, i, owner, selectedCard, playerMelds) {
   return `<span class="grup ${canExt ? 'bisa-sambung' : ''}" data-owner="${owner}" data-meld="${i}">${sortMeldCardsLokal(m).map((c) => face(c,'mini')).join('')}</span>`;
 }
 
-function renderAvatarRing(initial, palColor, isTurn, isSpeaking) {
+function renderAvatarRing(initial, palColor, isTurn, isSpeaking, avatarUrl = '') {
   const sisa = isTurn && S.deadline ? Math.max(0, S.deadline - Date.now()) : 0;
   const dtk = isTurn && S.deadline ? Math.ceil(sisa / 1000) : 0;
   const pct = isTurn && S.deadline ? Math.min(1, Math.max(0, sisa / (S.turnMs || TURN_MS))) : 0;
@@ -3448,7 +3643,8 @@ function renderAvatarRing(initial, palColor, isTurn, isSpeaking) {
   const ringSvg = isTurn
     ? `<svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="19"></circle><circle class="ring-prog" cx="22" cy="22" r="19"></circle></svg><span class="avatar-timer">${dtk}s</span>`
     : `<svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="19"></circle></svg>`;
-  return `<div class="avatar-ring ${kritisCls}" style="--ring-pct:${pct.toFixed(3)}">${ringSvg}<div class="avatar ${isSpeaking ? 'speaking' : ''}" style="background:${palColor}">${esc(initial)}</div></div>`;
+  const innerAv = avatarUrl ? `<img src="${avatarUrl}" alt="" class="avatar-img">` : esc(initial);
+  return `<div class="avatar-ring ${kritisCls}" style="--ring-pct:${pct.toFixed(3)}">${ringSvg}<div class="avatar ${isSpeaking ? 'speaking' : ''}" style="background:${palColor}">${innerAv}</div></div>`;
 }
 
 function kursi(p, i, isTurn, selectedCard, myMelds) {
@@ -3458,7 +3654,7 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
     ? `<button type="button" class="mic-badge ${isMuted ? 'muted' : ''}" data-mute-peer="${i}" title="${isMuted ? 'Klik untuk buka suara' : 'Klik untuk bisukan pemain ini'}">${isMuted ? '🔇' : '🎤'}</button>`
     : '';
   const cekihUI = (p.cekih || micBadge) ? `<div class="status-row">${p.cekih ? '<span class="badge">CEKIH!</span><span class="tutupan-slot" title="Kartu Tutupan"></span>' : ''}${micBadge}</div>` : '';
-  const avRing = renderAvatarRing([...p.name.replace(/^Bot /, '')][0] || '?', PAL[i], isTurn, speakingPeers.has(i));
+  const avRing = renderAvatarRing([...p.name.replace(/^Bot /, '')][0] || '?', PAL[i], isTurn, speakingPeers.has(`p_${i}`), p.avatar || '');
   const ptsCls = p.score < 0 ? 'skor-pts neg' : 'skor-pts';
   const deadStr = p.deadPenalty ? ` • -${p.deadPenalty}` : '';
   return `<div class="seat-ident">${avRing}
@@ -3516,7 +3712,7 @@ function render() {
     : '';
   const myPtsCls = mp && mp.score < 0 ? 'skor-pts neg' : 'skor-pts';
   const bottomLabel = mp ? (isSpec ? `P${me + 1} • ${esc(mp.name)}` : `P${me + 1} • ${esc(mp.name)} (kamu)`) : 'Kamu';
-  $('sayaInfo').innerHTML = mp ? `${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`))}
+  $('sayaInfo').innerHTML = mp ? `${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`), mp.avatar || '')}
     <div style="min-width:0"><div class="nama">${bottomLabel}</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}${specBarHtml}`
     : `<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kamu</div>${specBarHtml}`;
   const bBatal = $('bBatalPilih');
