@@ -218,6 +218,7 @@
     background: rgba(17, 24, 22, 0.94);
     box-shadow: 0 0 0 1px var(--accent-bright), 0 6px 16px rgba(0,0,0,0.4);
   }
+  #saya .giliran-tag { position: static; margin-left: 2px; flex: none; }
   .giliran-tag {
     position: absolute; top: -9px; right: 8px;
     background: var(--accent-bright); color: #052e16; font-size: .58rem; font-weight: 800;
@@ -794,7 +795,9 @@
       align-self: stretch; justify-self: stretch;
       flex-direction: column; flex-wrap: nowrap; justify-content: flex-start;
       padding: 4px 3px; gap: 2px; border-radius: 8px;
+      overflow: hidden;
     }
+    .seat .giliran-tag { top: 2px; right: 3px; font-size: .5rem; padding: 1px 4px; }
     #seat2 .seat-ident { flex-direction: column; gap: 1px; }
     .seat-ident { width: 100%; }
     .avatar { width: 18px; height: 18px; font-size: .64rem; }
@@ -830,7 +833,7 @@
     .kartu-mati-header { font-size: .52rem; }
     .kartu-mati-row { min-height: 25px; width: 100%; }
     .kartu-mati-row .card.mini { width: 18px; height: 25px; }
-    .tumpuk { width: 34px; height: 45px; margin-bottom: 9px; flex: 0 0 auto; }
+    .tumpuk { width: 34px; height: 45px; margin-bottom: 13px; flex: 0 0 auto; }
     .tumpuk .mb { width: 30px; height: 42px; }
     .tumpuk b { font-size: .52rem; bottom: -11px; padding: 0 4px; }
 
@@ -840,7 +843,7 @@
     #sayaInfo .nama { font-size: .68rem; white-space: normal; line-height: 1.2; text-align: center; }
     .saya-top-bar { gap: 3px 5px; }
     #melds { max-height: 30px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; width: 100%; }
-    #tangan { padding: 8px 6px 2px; min-height: calc(var(--hcw)*1.42 + 12px); }
+    #tangan { padding: 18px 6px 2px; min-height: calc(var(--hcw)*1.42 + 22px); }
     #aksi {
       width: 100%;
       display: grid;
@@ -904,9 +907,14 @@
     .meld-row .card.mini { width: 20px; height: 28px; }
 
     /* Pusat landscape: Buangan & Deck/Kartu Mati sejajar kiri-kanan agar hemat tinggi */
+    .seat { max-height: 100%; overflow-y: auto; overflow-x: hidden; }
+    .seat .giliran-tag { top: 2px; right: 3px; font-size: .5rem; padding: 1px 4px; }
+    .lobby-nav { padding: 8px 14px; }
+    .lobby-main { padding: 10px 14px 20px; gap: 12px; }
+    .lobby-placard { padding: 8px 12px; gap: 5px; margin: auto; }
     #pusat {
       flex-direction: row; align-items: stretch; justify-content: center;
-      gap: 6px; overflow: hidden;
+      gap: 6px; overflow-y: auto; overflow-x: hidden;
     }
     .ular-wrap {
       order: 1; flex: 1 1 auto; min-width: 0; height: 100%;
@@ -921,7 +929,7 @@
       flex-direction: column; justify-content: center; align-items: center;
       gap: 4px; width: auto; max-width: 112px; margin-top: 0; flex: 0 0 auto;
     }
-    .tumpuk { width: 32px; height: 42px; margin-bottom: 10px; }
+    .tumpuk { width: 32px; height: 42px; margin-bottom: 13px; }
     .tumpuk .mb { width: 28px; height: 39px; }
     .tumpuk b { font-size: .52rem; bottom: -11px; padding: 0 4px; }
     .kartu-mati-box { padding: 2px 5px; max-width: 110px; }
@@ -936,7 +944,7 @@
     #sayaInfo { flex-wrap: nowrap; }
     #sayaInfo .nama { font-size: .68rem; white-space: nowrap; }
     #melds { max-height: 28px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
-    #tangan { padding: 6px 6px 2px; min-height: 0; }
+    #tangan { padding: 12px 6px 2px; min-height: calc(var(--hcw)*1.42 + 14px); }
     #tangan .card.pilih { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 10px)) scale(1.03); }
 
     #aksi {
