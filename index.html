@@ -361,9 +361,15 @@
   /* Tengah Meja */
   #pusat {
     grid-area: pusat; position: relative; z-index: 2; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: clamp(4px, 0.65vh, 7px); text-align: center;
   }
+  #pusat::-webkit-scrollbar { width: 6px; }
+  #pusat::-webkit-scrollbar-track { background: transparent; }
+  #pusat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; }
+  #meja.dalam-lobby #tangan, #meja.dalam-lobby #melds { display: none; }
+  #meja.dalam-lobby #saya { padding: 6px 12px; }
   .deckrow { order: 2; align-self: flex-end; display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; max-width: 100%; flex: 0 0 auto; margin-top: 2px; }
   .ular-wrap { order: 1; }
   .tumpuk { position: relative; width: calc(var(--mw)*1.18 + 6px); height: calc(var(--mw)*1.55); margin-bottom: 10px; flex: none; transition: transform .16s ease; }
@@ -420,25 +426,72 @@
 
   .kecil { font-size: clamp(.66rem, 1.28vh, .76rem); color: var(--muted); }
 
-  /* Waiting Room Placard */
+  /* Waiting Room Placard (Redesigned) */
   .lobby-placard {
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
-    padding: clamp(14px, 2vh, 20px) clamp(16px, 2.2vw, 26px); border-radius: 12px;
-    background: var(--surface); border: 1px solid var(--border-strong);
-    box-shadow: 0 12px 32px rgba(0,0,0,0.45); max-width: 100%;
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+    padding: clamp(14px, 2vh, 20px) clamp(16px, 2.2vw, 24px); border-radius: 14px;
+    background: rgba(22, 27, 34, 0.94); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.52);
+    width: min(560px, 96%); max-width: 100%; margin: auto; text-align: left;
   }
+  .placard-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.09);
+  }
+  .placard-code-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .kode {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700;
-    font-size: clamp(1.25rem, 2.8vh, 1.7rem); letter-spacing: 3px;
-    padding: 5px 16px; border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800;
+    font-size: clamp(1.1rem, 2.4vh, 1.4rem); letter-spacing: 2.5px;
+    padding: 4px 12px; border-radius: 8px;
     background: var(--bg); border: 1px dashed var(--accent-bright); color: var(--accent-bright);
   }
-  .seat-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .seat-pill {
-    font-size: .72rem; font-weight: 500; padding: 3px 9px; border-radius: 6px;
-    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+  .master-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24;
   }
-  .seat-pill.ok { background: rgba(22, 163, 74, 0.14); border-color: rgba(34, 197, 94, 0.45); color: #4ade80; }
+  .lobby-seats-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  }
+  @media (max-width: 540px) {
+    .lobby-seats-grid { grid-template-columns: 1fr; }
+  }
+  .lobby-seat-card {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .lobby-seat-card.siap { background: rgba(22, 163, 74, 0.1); border-color: rgba(34, 197, 94, 0.35); }
+  .lobby-seat-card.kosong { border-style: dashed; opacity: .72; }
+  .lobby-seat-av {
+    width: 32px; height: 32px; border-radius: 50%; flex: none; overflow: hidden;
+    display: grid; place-items: center; font-size: .82rem; font-weight: 800; color: #fff;
+    border: 1.5px solid rgba(255,255,255,0.22);
+  }
+  .lobby-seat-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lobby-seat-info { flex: 1; min-width: 0; }
+  .lobby-seat-name {
+    font-size: .8rem; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .lobby-seat-sub { font-size: .68rem; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+  .lobby-seat-sub .ok { color: #4ade80; font-weight: 700; }
+  .lobby-seat-sub .wait { color: #fbbf24; font-weight: 600; }
+  .btn-kick-bot {
+    flex: none; padding: 3px 8px; border-radius: 6px; font-size: .66rem; font-weight: 700;
+    background: rgba(220, 38, 38, 0.16); color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.4); cursor: pointer;
+  }
+  .btn-kick-bot:hover { background: rgba(220, 38, 38, 0.32); color: #fff; }
+  .placard-mid {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 10px; border-radius: 9px; background: rgba(0,0,0,0.24); border: 1px solid rgba(255,255,255,0.07);
+  }
+  .placard-actions {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center;
+  }
 
   /* Area Pemain */
   #saya {
@@ -3777,7 +3830,7 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
   const ptsCls = p.score < 0 ? 'skor-pts neg' : 'skor-pts';
   const deadStr = p.deadPenalty ? ` • -${p.deadPenalty}` : '';
   return `<div class="seat-ident"><div class="seat-profile-hit" data-profile-seat="${i}" title="Lihat profil ${esc(p.name)}">${avRing}</div>
-    <div class="seat-profile-hit" data-profile-seat="${i}" title="Lihat profil ${esc(p.name)}" style="min-width:0;max-width:100%"><div class="nama">P${i + 1} • ${esc(p.name)}</div><div class="${ptsCls}">${p.score} PTS</div></div>
+    <div class="seat-profile-hit" data-profile-seat="${i}" title="Lihat profil ${esc(p.name)}" style="min-width:0;max-width:100%"><div class="nama">${p.isHost ? '<span title="Room Master">👑 </span>' : ''}P${i + 1} • ${esc(p.name)}</div><div class="${ptsCls}">${p.score} PTS</div></div>
     <div class="cards-pill ${p.deadPenalty ? 'mati' : ''}">${p.n} Kartu${deadStr}</div>${cekihUI}</div>
     <div class="kipas">${Array.isArray(p.openHand) && p.openHand.length
       ? p.openHand.map(c => face(c, 'mini')).join('')
@@ -3830,7 +3883,8 @@ function render() {
     ? `<div class="spectator-chips"><span>👁 ${specs.length}:</span>${specs.map(sp => `<span class="spectator-chip ${speakingPeers.has('s_' + sp.id) ? 'speaking' : ''}" data-spec-id="${esc(sp.id)}">${esc(sp.name)}${sp.micOn ? ' 🎤' : ''}</span>`).join('')}</div>`
     : '';
   const myPtsCls = mp && mp.score < 0 ? 'skor-pts neg' : 'skor-pts';
-  const bottomLabel = mp ? (isSpec ? `P${me + 1} • ${esc(mp.name)}` : `P${me + 1} • ${esc(mp.name)} (kamu)`) : 'Kamu';
+  const hostIcon = (mp && mp.isHost) ? '<span title="Room Master">👑 </span>' : '';
+  const bottomLabel = mp ? (isSpec ? `${hostIcon}P${me + 1} • ${esc(mp.name)}` : `${hostIcon}P${me + 1} • ${esc(mp.name)} (kamu)`) : 'Kamu';
   $('sayaInfo').innerHTML = mp ? `<div class="saya-profile-hit" data-profile-seat="${me}" title="Lihat profil ${esc(mp.name)}">${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`), mp.avatar || '')}
     <div style="min-width:0"><div class="nama">${bottomLabel}</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}${specBarHtml}`
     : `<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kamu</div>${specBarHtml}`;
@@ -3948,37 +4002,70 @@ function render() {
 
   const purpleSet = new Set(S.purpleIds || []);
 
+  $('meja').classList.toggle('dalam-lobby', lobby);
   if (lobby) {
     const readyCount = P.filter(pl => pl.ready).length;
     const amReady = !!(mp && mp.ready);
-    const seatPills = [0, 1, 2, 3].map((idx) => {
+    const hostPl = P.find(pl => pl && pl.isHost);
+    const hostName = hostPl ? hostPl.name : (P[0] ? P[0].name : '-');
+    const seatCards = [0, 1, 2, 3].map((idx) => {
       const pl = P[idx];
-      if (!pl) return `<span class="seat-pill">Kursi ${idx + 1} kosong</span>`;
-      return pl.ready
-        ? `<span class="seat-pill ok">✓ P${idx + 1} ${esc(pl.name)} (Siap)</span>`
-        : `<span class="seat-pill" style="border-color:rgba(222,176,86,.5);color:var(--emas)">⏳ P${idx + 1} ${esc(pl.name)}</span>`;
+      if (!pl) {
+        return `<div class="lobby-seat-card kosong">
+          <div class="lobby-seat-av" style="background:rgba(255,255,255,0.06)">+</div>
+          <div class="lobby-seat-info">
+            <div class="lobby-seat-name">Kursi P${idx + 1} Kosong</div>
+            <div class="lobby-seat-sub">Menunggu pemain...</div>
+          </div>
+        </div>`;
+      }
+      const initChar = pl.isBot ? '🤖' : esc(([...String(pl.name || '')][0] || '?').toUpperCase());
+      const avInner = pl.avatar ? `<img src="${pl.avatar}" alt="">` : initChar;
+      const roleTag = pl.isHost ? '<span title="Room Master" style="color:#fbbf24">👑</span>' : (pl.isBot ? '<span style="font-size:.66rem;color:#7dd3fc">[AI]</span>' : '');
+      const statusHtml = pl.ready ? '<span class="ok">✓ Siap</span>' : '<span class="wait">⏳ Menunggu</span>';
+      const kickBtn = (S.isHost && pl.isBot)
+        ? `<button type="button" class="btn-kick-bot" data-kick-bot="${idx}" title="Keluarkan ${esc(pl.name)}">✕ Kick</button>`
+        : '';
+      return `<div class="lobby-seat-card ${pl.ready ? 'siap' : ''}">
+        <div class="lobby-seat-av" style="background:${PAL[idx] || '#334155'}">${avInner}</div>
+        <div class="lobby-seat-info">
+          <div class="lobby-seat-name">${roleTag} P${idx + 1} • ${esc(pl.name)}${(!isSpec && idx === me) ? ' <span style="color:#54E98A;font-size:.66rem">(Kamu)</span>' : ''}</div>
+          <div class="lobby-seat-sub">${statusHtml}</div>
+        </div>
+        ${kickBtn}
+      </div>`;
     }).join('');
+
     $('pusat').innerHTML = `<div class="lobby-placard">
-      <div class="kecil">Kode Meja Online</div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center">
-        <div class="kode">${esc(S.code || '-')}</div>
-        <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button> <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link Undangan</button>
+      <div class="placard-top">
+        <div class="placard-code-group">
+          <div class="kode">${esc(S.code || '-')}</div>
+          <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button>
+          <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link</button>
+        </div>
+        <div class="master-badge">👑 Room Master: ${esc(hostName)}</div>
       </div>
-      <div class="seat-pills">${seatPills}</div>
-      <div class="placard-settings">
-        <span>🎯 Target: ${S.isHost
-          ? `<select id="hostTarget"><option value="350" ${S.targetScore===350?'selected':''}>350</option><option value="400" ${(S.targetScore||400)===400?'selected':''}>400</option><option value="450" ${S.targetScore===450?'selected':''}>450</option></select>`
-          : `<b>${S.targetScore || 400}</b>`} poin</span>
-        <span>•</span>
-        <span>⏱ Timer: ${S.isHost
-          ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
-          : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
+
+      <div class="lobby-seats-grid">${seatCards}</div>
+
+      <div class="placard-mid">
+        <div class="placard-settings" style="margin:0">
+          <span>🎯 Target: ${S.isHost
+            ? `<select id="hostTarget"><option value="350" ${S.targetScore===350?'selected':''}>350</option><option value="400" ${(S.targetScore||400)===400?'selected':''}>400</option><option value="450" ${S.targetScore===450?'selected':''}>450</option></select>`
+            : `<b>${S.targetScore || 400}</b>`} poin</span>
+          <span>•</span>
+          <span>⏱ Timer: ${S.isHost
+            ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
+            : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
+        </div>
+        <div class="kecil">${P.length}/4 kursi • <b>${readyCount}/4</b> Siap</div>
       </div>
-      <div class="kecil">${P.length}/4 pemain di meja • ${readyCount}/4 sudah Siap</div>
-      ${P.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-        <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Klik untuk Batal)' : '✓ Konfirmasi Siap'}</button>
-        ${P.length < 4 ? '<button type="button" class="btn" id="bIsi">Isi Kursi Kosong dgn Bot</button>' : ''}
+
+      ${!isSpec && P.length ? `<div class="placard-actions">
+        <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Batal)' : '✓ Konfirmasi Siap'}</button>
+        ${(S.isHost && P.length < 4) ? '<button type="button" class="btn" id="bIsi">🤖 Isi Kursi dgn Bot</button>' : ''}
       </div>` : ''}
+      ${!S.isHost ? '<div class="kecil" style="text-align:center;opacity:.8">Hanya Room Master (👑) yang dapat mengatur meja, mengisi Bot, atau mengeluarkan Bot.</div>' : ''}
       ${P.length < 4 ? '<div class="placard-online"><div class="placard-online-head"><span>Pemain Online</span><span>1-Klik Undang</span></div><div id="placardOnlineList"></div></div>' : ''}
     </div>`;
     renderOnlineLists();
@@ -4575,6 +4662,8 @@ $('pusat').addEventListener('click', (e) => {
   }
   if (e.target.closest('#bSiapLobby')) { bunyi('klik'); return kirim({ t:'ready' }); }
   if (e.target.closest('#bIsi')) { bunyi('klik'); return kirim({ t:'fill' }); }
+  const kickBtn = e.target.closest('[data-kick-bot]');
+  if (kickBtn) { bunyi('klik'); return kirim({ t:'kick_bot', seat: +kickBtn.dataset.kickBot }); }
   if (e.target.closest('.tumpuk')) { tarikDariDeck(); return; }
   const b = e.target.closest('.card'); if (!b || b.closest('.kartu-mati-box')) return;
 
