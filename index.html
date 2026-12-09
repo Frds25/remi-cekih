@@ -703,6 +703,8 @@
   @media (max-width: 780px) {
     .lobby-nav { padding: 12px 14px; }
     .lobby-main { grid-template-columns: 1fr; padding: 16px 14px 28px; gap: 14px; }
+    .lobby-side { display: contents; }
+    #lobbyProfileCard { order: -1; }
     .panel { padding: 18px; }
     .side-card { padding: 16px; }
   }
@@ -1183,6 +1185,12 @@
   }
   .profile-meta { min-width: 0; flex: 1; }
   .profile-name { font-weight: 700; font-size: .92rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile-name-input {
+    width: 100%; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 6px 9px; font-size: .88rem; font-weight: 700; outline: none;
+  }
+  .profile-name-input:focus { border-color: #54E98A; }
   .profile-sub { font-size: .68rem; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
   .profile-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .stat-box {
@@ -1327,10 +1335,6 @@
       </div>
       <p>Pilih mode bermain, atur target skor, lalu masuk ke meja bersama teman atau lawan 3 Bot.</p>
 
-      <label>Nama Pemain
-        <input id="nama" maxlength="12" placeholder="Masukkan namamu..." autocomplete="off">
-      </label>
-
       <div class="lobby-tabs" role="tablist">
         <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">Main Online</button>
         <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">Solo vs 3 Bot</button>
@@ -1370,6 +1374,28 @@
     </form>
 
     <aside class="lobby-side">
+      <div class="side-card" id="lobbyProfileCard">
+        <div class="side-card-head">
+          <h3>Profil &amp; Statistik</h3>
+          <span class="side-card-sub">Atur nama &amp; foto</span>
+        </div>
+        <div class="profile-head">
+          <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
+            <span id="profileAvatarInner">?</span>
+            <span class="profile-avatar-edit">Foto</span>
+          </button>
+          <div class="profile-meta">
+            <input id="nama" class="profile-name-input" maxlength="12" placeholder="Ketik namamu..." autocomplete="off">
+            <div class="profile-sub">
+              <span id="profileWinSummary">Menang: 0/0 ronde</span>
+              <button type="button" class="btn-mini" id="bHapusAvatar" style="display:none;padding:1px 6px;font-size:.6rem">Hapus Foto</button>
+            </div>
+          </div>
+        </div>
+        <div id="lobbyProfileBox"></div>
+        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
+      </div>
+
       <div class="side-card">
         <div class="side-card-head">
           <h3>Meja Aktif (Publik)</h3>
@@ -1388,15 +1414,6 @@
         <div id="lobbyOnlineBox">
           <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
         </div>
-      </div>
-
-      <div class="side-card" id="lobbyProfileCard">
-        <div class="side-card-head">
-          <h3>Profil &amp; Statistik</h3>
-          <span class="side-card-sub">Tersimpan di perangkat</span>
-        </div>
-        <div id="lobbyProfileBox"></div>
-        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
       </div>
 
       <div class="side-card">
@@ -2812,41 +2829,36 @@ function renderProfileCard() {
   if (!box) return;
   const dispName = ($('nama')?.value || '').trim() || detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
   const initial = [...dispName][0] ? [...dispName][0].toUpperCase() : '?';
-  const avHtml = localProfile.avatar
-    ? `<img src="${localProfile.avatar}" alt="" class="avatar-img">`
-    : `<span>${esc(initial)}</span>`;
+  const avInner = $('profileAvatarInner');
+  if (avInner) {
+    avInner.innerHTML = localProfile.avatar
+      ? `<img src="${localProfile.avatar}" alt="" class="avatar-img">`
+      : esc(initial);
+  }
   const rp = localProfile.roundsPlayed || 0;
   const w = localProfile.wins || 0;
   const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
+  const winSum = $('profileWinSummary');
+  if (winSum) winSum.innerHTML = `Menang: <b>${w}</b>/${rp} ronde`;
+  const bDel = $('bHapusAvatar');
+  if (bDel) {
+    bDel.style.display = localProfile.avatar ? '' : 'none';
+    bDel.onclick = () => {
+      localProfile.avatar = '';
+      saveLocalProfile();
+      renderProfileCard();
+      syncProfileToServer();
+    };
+  }
+  const bAv = $('bGantiAvatar');
+  if (bAv) bAv.onclick = () => $('avatarFileInput')?.click();
   box.innerHTML = `
-    <div class="profile-head">
-      <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
-        ${avHtml}
-        <span class="profile-avatar-edit">Foto</span>
-      </button>
-      <div class="profile-meta">
-        <div class="profile-name">${esc(dispName)}</div>
-        <div class="profile-sub">
-          <span>Menang: <b>${w}</b>/${rp} ronde</span>
-          ${localProfile.avatar ? `<button type="button" class="btn-mini" id="bHapusAvatar" style="padding:1px 6px;font-size:.6rem">Hapus Foto</button>` : ''}
-        </div>
-      </div>
-    </div>
     <div class="profile-stats-grid">
       <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Main</div></div>
       <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate</div></div>
       <div class="stat-box"><div class="stat-val">${localProfile.cekih || 0} / ${localProfile.ngetoom || 0}</div><div class="stat-lbl">Cekih/Toom</div></div>
       <div class="stat-box"><div class="stat-val">${localProfile.bestScore || 0}</div><div class="stat-lbl">Rekor</div></div>
     </div>`;
-  const bAv = $('bGantiAvatar');
-  if (bAv) bAv.onclick = () => $('avatarFileInput')?.click();
-  const bDel = $('bHapusAvatar');
-  if (bDel) bDel.onclick = () => {
-    localProfile.avatar = '';
-    saveLocalProfile();
-    renderProfileCard();
-    syncProfileToServer();
-  };
 }
 
 function syncProfileToServer() {
