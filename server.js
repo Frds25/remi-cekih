@@ -986,8 +986,8 @@ function handleMessage(ws, raw) {
     if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
     const cleanCode = String(m.room || '').toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 16);
     const room = rooms.get(cleanCode);
-    if (!room || room.code.startsWith('SOLO_')) {
-      ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan atau bersifat privat (Solo).' }));
+    if (!room) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan.' }));
       return;
     }
     const presName = (ws._presence && ws._presence.name) || (ws._presence && ws._presence.device) || 'Penonton';
@@ -1003,9 +1003,9 @@ function handleMessage(ws, raw) {
   }
 
   if (m.t === 'takeover_bot') {
-    const cleanCode = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const cleanCode = String(m.room || '').toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 16);
     const room = ws._spectateRoom || rooms.get(cleanCode);
-    if (!room || room.code.startsWith('SOLO_')) {
+    if (!room) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan.' }));
       return;
     }
@@ -1525,7 +1525,6 @@ const wss = new WebSocket.Server({ server });
 function getPublicRoomsList() {
   const list = [];
   for (const room of rooms.values()) {
-    if (room.code.startsWith('SOLO_')) continue;
     const humanCount = room.players.filter((pl) => !pl.isBot).length;
     const botCount = room.players.filter((pl) => pl.isBot).length;
     const hostPl = room.players.find((pl) => !pl.isBot) || room.players[0];
