@@ -2711,6 +2711,7 @@ function keluarKeLobi() {
   tutupModalHasil();
   $('bKeluar').style.display = 'none';
   $('masuk').style.display = 'flex';
+  renderProfileCard();
   render();
   connectLobbyPresence();
 }
@@ -3482,6 +3483,7 @@ try {
   const savedNama = localStorage.getItem('remi_nama');
   if (savedNama && !$('nama').value) $('nama').value = savedNama;
 } catch {}
+renderProfileCard();
 try {
   const urlRoom = new URLSearchParams(location.search).get('room');
   if (urlRoom) {
@@ -3491,6 +3493,12 @@ try {
 } catch {}
 let _namaDeb = null;
 $('nama').addEventListener('input', () => {
+  try {
+    const v = $('nama').value.trim();
+    if (v) localStorage.setItem('remi_nama', v);
+    else localStorage.removeItem('remi_nama');
+  } catch {}
+  renderProfileCard();
   clearTimeout(_namaDeb);
   _namaDeb = setTimeout(() => { sendPresenceHello(); renderOnlineLists(); }, 300);
 });
