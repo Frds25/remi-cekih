@@ -1218,6 +1218,33 @@
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: var(--text);
   }
   .spectator-chip.speaking { border-color: #54E98A; color: #54E98A; }
+  .seat-profile-hit { cursor: pointer; transition: opacity .15s, transform .15s; }
+  .seat-profile-hit:hover { opacity: .9; }
+  .saya-profile-hit {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0;
+    border-radius: 10px; padding: 2px 6px 2px 2px; margin: -2px 0 -2px -2px; transition: background .15s;
+  }
+  .saya-profile-hit:hover { background: rgba(255,255,255,.07); }
+  .ingame-prof-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 10px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .ingame-prof-av {
+    width: 62px; height: 62px; border-radius: 50%; flex: none; overflow: hidden;
+    display: grid; place-items: center; font-size: 1.45rem; font-weight: 800; color: #fff;
+    border: 2.5px solid rgba(255,255,255,.28); box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  }
+  .ingame-prof-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ingame-prof-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .ingame-prof-name { font-size: 1.05rem; font-weight: 800; color: var(--text); word-break: break-word; }
+  .ingame-prof-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .ingame-prof-pill {
+    font-size: .66rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: var(--text);
+  }
+  .ingame-prof-pill.bot { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.35); color: #7dd3fc; }
+  .ingame-prof-pill.me { background: rgba(84,233,138,.14); border-color: rgba(84,233,138,.35); color: #54E98A; }
+  .ingame-prof-pill.cekih { background: rgba(239,68,68,.2); border-color: rgba(248,113,113,.45); color: #fca5a5; }
+  .ingame-prof-section { margin-top: 10px; }
+  .ingame-prof-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+  .ingame-prof-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
 </style>
 </head>
 <body>
@@ -3677,8 +3704,8 @@ function kursi(p, i, isTurn, selectedCard, myMelds) {
   const avRing = renderAvatarRing([...p.name.replace(/^Bot /, '')][0] || '?', PAL[i], isTurn, speakingPeers.has(`p_${i}`), p.avatar || '');
   const ptsCls = p.score < 0 ? 'skor-pts neg' : 'skor-pts';
   const deadStr = p.deadPenalty ? ` • -${p.deadPenalty}` : '';
-  return `<div class="seat-ident">${avRing}
-    <div style="min-width:0;max-width:100%"><div class="nama">P${i + 1} • ${esc(p.name)}</div><div class="${ptsCls}">${p.score} PTS</div></div>
+  return `<div class="seat-ident"><div class="seat-profile-hit" data-profile-seat="${i}" title="Lihat profil ${esc(p.name)}">${avRing}</div>
+    <div class="seat-profile-hit" data-profile-seat="${i}" title="Lihat profil ${esc(p.name)}" style="min-width:0;max-width:100%"><div class="nama">P${i + 1} • ${esc(p.name)}</div><div class="${ptsCls}">${p.score} PTS</div></div>
     <div class="cards-pill ${p.deadPenalty ? 'mati' : ''}">${p.n} Kartu${deadStr}</div>${cekihUI}</div>
     <div class="kipas">${Array.isArray(p.openHand) && p.openHand.length
       ? p.openHand.map(c => face(c, 'mini')).join('')
@@ -3732,8 +3759,8 @@ function render() {
     : '';
   const myPtsCls = mp && mp.score < 0 ? 'skor-pts neg' : 'skor-pts';
   const bottomLabel = mp ? (isSpec ? `P${me + 1} • ${esc(mp.name)}` : `P${me + 1} • ${esc(mp.name)} (kamu)`) : 'Kamu';
-  $('sayaInfo').innerHTML = mp ? `${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`), mp.avatar || '')}
-    <div style="min-width:0"><div class="nama">${bottomLabel}</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}${specBarHtml}`
+  $('sayaInfo').innerHTML = mp ? `<div class="saya-profile-hit" data-profile-seat="${me}" title="Lihat profil ${esc(mp.name)}">${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`), mp.avatar || '')}
+    <div style="min-width:0"><div class="nama">${bottomLabel}</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}${specBarHtml}`
     : `<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kamu</div>${specBarHtml}`;
   const bBatal = $('bBatalPilih');
   if (bBatal) bBatal.onclick = () => { sel.clear(); bunyi('klik'); render(); };
@@ -4500,10 +4527,11 @@ $('felt').addEventListener('click', (e) => {
   const muteBtn = e.target.closest('[data-mute-peer]');
   if (muteBtn) {
     const pIdx = +muteBtn.dataset.mutePeer;
-    if (mutedPeers.has(pIdx)) mutedPeers.delete(pIdx);
-    else mutedPeers.add(pIdx);
-    const entry = rtcPeers.get(pIdx);
-    if (entry && entry.audioEl) entry.audioEl.muted = mutedPeers.has(pIdx);
+    const pKey = `p_${pIdx}`;
+    if (mutedPeers.has(pKey)) mutedPeers.delete(pKey);
+    else mutedPeers.add(pKey);
+    const entry = rtcPeers.get(pKey);
+    if (entry && entry.audioEl) entry.audioEl.muted = mutedPeers.has(pKey);
     bunyi('klik');
     render();
     return;
@@ -4512,6 +4540,11 @@ $('felt').addEventListener('click', (e) => {
   if (insBtn) {
     bunyi('klik');
     return bukaInspekPemain(+insBtn.dataset.inspekSeat);
+  }
+  const profEl = e.target.closest('[data-profile-seat]');
+  if (profEl) {
+    bunyi('klik');
+    return bukaProfilPemain(+profEl.dataset.profileSeat);
   }
   const g = e.target.closest('[data-meld]'); if (!g) return;
   if (sel.size === 0) {
@@ -4796,6 +4829,98 @@ function bukaInspekBuangan() {
       }).join('')}</div>`
     : '<p class="kecil" style="text-align:center;padding:12px">Tumpukan buangan masih kosong.</p>';
   bukaModalInspek(`Semua Kartu Buangan (${L} kartu)`, 'Urutan #1 adalah buangan paling awal; 7 kartu terakhir bertanda <b style="color:var(--emas)">Aktif</b> masih bisa diambil.', body);
+}
+
+function bukaProfilPemain(idx) {
+  const pl = (S.players || [])[idx];
+  if (!pl) return;
+  const isMe = !S.isSpectator && idx === S.me;
+  const initial = [...String(pl.name || '').replace(/^Bot /, '')][0] || '?';
+  const avHtml = pl.avatar
+    ? `<img src="${pl.avatar}" alt="${esc(pl.name)}">`
+    : esc(initial.toUpperCase());
+
+  const badges = [`<span class="ingame-prof-pill">Kursi P${idx + 1}</span>`];
+  if (isMe) badges.push('<span class="ingame-prof-pill me">Kamu</span>');
+  if (pl.isBot) badges.push('<span class="ingame-prof-pill bot">🤖 Bot AI</span>');
+  if (pl.cekih) badges.push('<span class="ingame-prof-pill cekih">⚡ CEKIH!</span>');
+  if (!pl.isBot && pl.micOn) {
+    const isMuted = mutedPeers.has(`p_${idx}`);
+    badges.push(`<span class="ingame-prof-pill">${isMuted ? '🔇 Dibisukan' : '🎤 Mic Aktif'}</span>`);
+  }
+
+  let statsHtml = '';
+  if (pl.isBot) {
+    statsHtml = `<div class="ingame-prof-section">
+      <div class="ingame-prof-title">Info Pemain</div>
+      <div class="kecil" style="padding:10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--muted)">
+        Pemain AI otomatis untuk mengisi kursi kosong di meja. Statistik global hanya dicatat untuk pemain manusia.
+      </div>
+    </div>`;
+  } else {
+    const srv = pl.stats || {};
+    const rp = isMe ? Math.max(srv.roundsPlayed || 0, localProfile.roundsPlayed || 0) : (srv.roundsPlayed || 0);
+    const w = isMe ? Math.max(srv.wins || 0, localProfile.wins || 0) : (srv.wins || 0);
+    const ck = isMe ? Math.max(srv.cekih || 0, localProfile.cekih || 0) : (srv.cekih || 0);
+    const nt = isMe ? Math.max(srv.ngetoom || 0, localProfile.ngetoom || 0) : (srv.ngetoom || 0);
+    const bs = isMe ? Math.max(srv.bestScore || 0, localProfile.bestScore || 0) : (srv.bestScore || 0);
+    const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
+    statsHtml = `<div class="ingame-prof-section">
+      <div class="ingame-prof-title">Statistik Global</div>
+      <div class="profile-stats-grid">
+        <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Main</div></div>
+        <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate (${w})</div></div>
+        <div class="stat-box"><div class="stat-val">${ck} / ${nt}</div><div class="stat-lbl">Cekih/Toom</div></div>
+        <div class="stat-box"><div class="stat-val">${bs}</div><div class="stat-lbl">Rekor Skor</div></div>
+      </div>
+    </div>`;
+  }
+
+  const meldsCount = Array.isArray(pl.melds) ? pl.melds.length : 0;
+  const skorCls = pl.score < 0 ? 'color:#fca5a5' : 'color:#54E98A';
+  const canMute = !pl.isBot && pl.micOn && !isMe;
+  const isMuted = mutedPeers.has(`p_${idx}`);
+
+  const body = `
+    <div class="ingame-prof-head">
+      <div class="ingame-prof-av" style="background:${PAL[idx] || '#334155'}">${avHtml}</div>
+      <div class="ingame-prof-meta">
+        <div class="ingame-prof-name">${esc(pl.name)}</div>
+        <div class="ingame-prof-badges">${badges.join('')}</div>
+      </div>
+    </div>
+    <div class="ingame-prof-section">
+      <div class="ingame-prof-title">Status Meja (Ronde ${S.round || 0})</div>
+      <div class="profile-stats-grid">
+        <div class="stat-box"><div class="stat-val" style="${skorCls}">${pl.score}</div><div class="stat-lbl">Skor / ${S.targetScore || 400}</div></div>
+        <div class="stat-box"><div class="stat-val">${pl.n}</div><div class="stat-lbl">Kartu Tangan</div></div>
+        <div class="stat-box"><div class="stat-val">${meldsCount}</div><div class="stat-lbl">Grup Turun</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:${pl.deadPenalty ? '#fca5a5' : 'var(--text)'}">${pl.deadPenalty ? '-' + pl.deadPenalty : '0'}</div><div class="stat-lbl">Kartu Mati</div></div>
+      </div>
+    </div>
+    ${statsHtml}
+    ${(meldsCount > 0 || canMute) ? `<div class="ingame-prof-actions">
+      ${meldsCount > 0 ? `<button type="button" class="btn-mini" id="bProfilLihatTurun">🔍 Lihat Kartu Turun (${meldsCount})</button>` : ''}
+      ${canMute ? `<button type="button" class="btn-mini" id="bProfilMute">${isMuted ? '🔊 Buka Suara' : '🔇 Bisukan Suara'}</button>` : ''}
+    </div>` : ''}
+  `;
+
+  bukaModalInspek(`Profil Pemain: ${pl.name}`, '', body);
+  if ($('bProfilLihatTurun')) {
+    $('bProfilLihatTurun').onclick = () => { bunyi('klik'); bukaInspekPemain(idx); };
+  }
+  if ($('bProfilMute')) {
+    $('bProfilMute').onclick = () => {
+      const pKey = `p_${idx}`;
+      if (mutedPeers.has(pKey)) mutedPeers.delete(pKey);
+      else mutedPeers.add(pKey);
+      const entry = rtcPeers.get(pKey);
+      if (entry && entry.audioEl) entry.audioEl.muted = mutedPeers.has(pKey);
+      bunyi('klik');
+      render();
+      bukaProfilPemain(idx);
+    };
+  }
 }
 
 function bukaInspekPemain(idx) {
