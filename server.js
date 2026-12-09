@@ -175,7 +175,7 @@ function createRoom(code, targetScore = 400, turnSec = 30) {
     discard: [],
     deadCards: [],
     lastDiscard: null,
-    players: [],
+    players: [null, null, null, null],
     spectators: [],
     deadline: 0,
     log: 'Menunggu pemain lain bergabung...',
@@ -195,12 +195,13 @@ function clearRoomTimers(room) {
   clearTimeout(room.nextRoundTimer);
   clearTimeout(room.emptyCleanupTimer);
   if (Array.isArray(room.players)) {
-    room.players.forEach((pl) => clearTimeout(pl.lobbyDisconnectTimer));
+    room.players.forEach((pl) => { if (pl) clearTimeout(pl.lobbyDisconnectTimer); });
   }
 }
 
 function buildPublicPlayersView(room, revealAll) {
   return room.players.map((pl) => {
+    if (!pl) return null;
     const lbEntry = !pl.isBot ? leaderboard.get(String(pl.name || '').trim().toLowerCase()) : null;
     return {
       name: pl.name,
@@ -233,7 +234,7 @@ function broadcast(room) {
   const publicPlayers = buildPublicPlayersView(room, revealAll);
 
   room.players.forEach((p, i) => {
-    if (!p.ws || p.ws.readyState !== WebSocket.OPEN) return;
+    if (!p || !p.ws || p.ws.readyState !== WebSocket.OPEN) return;
     const isOverflowMe = room.phase === 'play' && room.turn === i && room.step === 'overflow';
     const handView = isOverflowMe
       ? p.hand.map((_, idx) => ({ id: `HIDDEN_${idx}`, rank: -1, suit: null, hidden: true }))
@@ -478,7 +479,7 @@ function processPendingBotTakeovers(room) {
       remaining.push(sp);
       continue;
     }
-    const botIdx = room.players.findIndex((pl) => pl.isBot);
+    const botIdx = room.players.findIndex((pl) => pl && pl.isBot);
     if (botIdx === -1) {
       sp.wantTakeover = false;
       remaining.push(sp);
@@ -838,13 +839,13 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
   if (room.phase === 'lobby') {
     if (reason === 'leave') {
       clearTimeout(p.lobbyDisconnectTimer);
-      room.players.splice(idx, 1);
-      if (!room.players.some((pl) => !pl.isBot)) {
+      room.players[idx] = null;
+      if (!room.players.some((pl) => pl && !pl.isBot)) {
         clearRoomTimers(room);
         rooms.delete(room.code);
       } else {
         if (p.token && p.token === room.hostToken) {
-          const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
+          const nextHuman = room.players.find((pl) => pl && !pl.isBot && pl.token);
           room.hostToken = nextHuman ? nextHuman.token : null;
         }
         const msg = `${origName} keluar dari meja.`;
@@ -861,13 +862,13 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
       p.lobbyDisconnectTimer = setTimeout(() => {
         const curIdx = room.players.indexOf(p);
         if (curIdx !== -1 && !p.ws) {
-          room.players.splice(curIdx, 1);
-          if (!room.players.some((pl) => !pl.isBot)) {
+          room.players[curIdx] = null;
+          if (!room.players.some((pl) => pl && !pl.isBot)) {
             clearRoomTimers(room);
             rooms.delete(room.code);
           } else {
             if (p.token && p.token === room.hostToken) {
-              const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
+              const nextHuman = room.players.find((pl) => pl && !pl.isBot && pl.token);
               room.hostToken = nextHuman ? nextHuman.token : null;
             }
             const msg = `${origName} terputus terlalu lama dan keluar dari meja.`;
@@ -876,10 +877,10 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
           }
         }
       }, 45000);
-      if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+      if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
         clearTimeout(room.emptyCleanupTimer);
         room.emptyCleanupTimer = setTimeout(() => {
-          if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+          if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
             clearRoomTimers(room);
             rooms.delete(room.code);
           }
@@ -963,7 +964,7 @@ function handleMessage(ws, raw) {
     if (room.phase !== 'lobby') {
       return err(p, 'Undangan hanya bisa dikirim saat meja masih menunggu pemain.');
     }
-    if (room.players.length >= 4) {
+    if (room.players.filter(Boolean).length >= 4) {
       return err(p, 'Meja sudah penuh (4/4).');
     }
     const targetId = String(m.targetId || '');
@@ -1011,16 +1012,18 @@ function handleMessage(ws, raw) {
     const isNewRoom = !rooms.has(roomCode);
     const room = isNewRoom ? createRoom(roomCode, m.targetScore, m.turnSec) : rooms.get(roomCode);
 
-    if (room.phase !== 'lobby' || room.players.length >= 4) {
+    const emptyIdx = room.players.findIndex((pl) => !pl);
+    if (room.phase !== 'lobby' || emptyIdx === -1) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Meja penuh atau permainan sudah dimulai.' }));
       return;
     }
 
-    const name = String(m.name || '').trim().slice(0, 12) || `Pemain ${room.players.length + 1}`;
+    const curCount = room.players.filter(Boolean).length;
+    const name = String(m.name || '').trim().slice(0, 12) || `Pemain ${emptyIdx + 1}`;
     const av = sanitizeAvatar(m.avatar || (ws._presence && ws._presence.avatar) || '');
     const player = createPlayer(ws, name, false, av);
     if (!room.hostToken) room.hostToken = player.token;
-    room.players.push(player);
+    room.players[emptyIdx] = player;
     ws._room = room;
     ws._player = player;
     broadcastPresence();
@@ -1028,16 +1031,16 @@ function handleMessage(ws, raw) {
     ws.send(JSON.stringify({ t: 'session', token: player.token, room: room.code }));
 
     if (m.bots) {
-      while (room.players.length < 4) {
-        room.players.push(createPlayer(null, `Bot ${room.players.length}`, true));
+      for (let i = 0; i < 4; i++) {
+        if (!room.players[i]) room.players[i] = createPlayer(null, `Bot ${i}`, true);
       }
       startRound(room, 0);
-    } else if (room.players.length === 4) {
-      room.log = `${name} bergabung (4/4). Klik SIAP untuk memulai ronde!`;
+    } else if (curCount + 1 === 4) {
+      room.log = `${name} bergabung di P${emptyIdx + 1} (4/4). Klik SIAP untuk memulai ronde!`;
       broadcast(room);
       broadcastNotice(room, `${name} bergabung! Menunggu semua pemain klik SIAP.`);
     } else {
-      room.log = `${name} bergabung ke meja (${room.players.length}/4).`;
+      room.log = `${name} bergabung di kursi P${emptyIdx + 1} (${curCount + 1}/4).`;
       broadcast(room);
     }
     return;
@@ -1051,7 +1054,7 @@ function handleMessage(ws, raw) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Sesi meja tidak ditemukan atau sudah berakhir.' }));
       return;
     }
-    const target = room.players.find((pl) => pl.token && pl.token === token);
+    const target = room.players.find((pl) => pl && pl.token && pl.token === token);
     if (!target) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Token sesi tidak valid.' }));
       return;
@@ -1104,7 +1107,7 @@ function handleMessage(ws, raw) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan.' }));
       return;
     }
-    const botIdx = room.players.findIndex((pl) => pl.isBot);
+    const botIdx = room.players.findIndex((pl) => pl && pl.isBot);
     if (botIdx === -1) {
       ws.send(JSON.stringify({ t: 'err', msg: 'Semua kursi sudah diisi pemain manusia.' }));
       return;
@@ -1225,13 +1228,32 @@ function handleMessage(ws, raw) {
     return;
   }
 
+  if (m.t === 'pick_seat') {
+    if (room.phase !== 'lobby') return;
+    const targetSeat = Number(m.seat);
+    if (!Number.isInteger(targetSeat) || targetSeat < 0 || targetSeat > 3) return;
+    if (targetSeat === pIdx) return;
+    const target = room.players[targetSeat];
+    if (target && !target.isBot) {
+      return err(p, `Kursi P${targetSeat + 1} sudah ditempati ${target.name}.`);
+    }
+    room.players[targetSeat] = p;
+    room.players[pIdx] = target || null;
+    room.log = target && target.isBot
+      ? `${p.name} bertukar kursi dengan ${target.name} ke P${targetSeat + 1}.`
+      : `${p.name} pindah ke kursi P${targetSeat + 1}.`;
+    broadcast(room);
+    broadcastPresence();
+    return;
+  }
+
   if (m.t === 'ready') {
     if (room.phase !== 'lobby') return;
     p.ready = typeof m.ready === 'boolean' ? m.ready : !p.ready;
-    if (room.players.length === 4 && room.players.every((pl) => pl.ready)) {
+    if (room.players.length === 4 && room.players.every((pl) => pl && pl.ready)) {
       startRound(room, 0);
     } else {
-      const readyCount = room.players.filter((pl) => pl.ready).length;
+      const readyCount = room.players.filter((pl) => pl && pl.ready).length;
       room.log = `${p.name} ${p.ready ? 'SIAP bermain' : 'membatalkan siap'} (${readyCount}/4 siap).`;
       broadcast(room);
     }
@@ -1243,13 +1265,15 @@ function handleMessage(ws, raw) {
     if (!p.token || p.token !== room.hostToken) {
       return err(p, 'Hanya Room Master yang dapat mengisi kursi dengan Bot.');
     }
-    if (room.players.length >= 4) return;
-    while (room.players.length < 4) {
-      let botNum = room.players.length;
-      while (room.players.some((pl) => pl.name === `Bot ${botNum}`)) botNum++;
-      room.players.push(createPlayer(null, `Bot ${botNum}`, true));
+    if (!room.players.some((pl) => !pl)) return;
+    for (let i = 0; i < 4; i++) {
+      if (!room.players[i]) {
+        let botNum = i || 1;
+        while (room.players.some((pl) => pl && pl.name === `Bot ${botNum}`)) botNum++;
+        room.players[i] = createPlayer(null, `Bot ${botNum}`, true);
+      }
     }
-    const readyCount = room.players.filter((pl) => pl.ready).length;
+    const readyCount = room.players.filter((pl) => pl && pl.ready).length;
     room.log = `Kursi kosong diisi Bot oleh Room Master (${readyCount}/4 siap). Klik Konfirmasi Siap untuk mulai.`;
     broadcast(room);
     broadcastPresence();
@@ -1262,13 +1286,13 @@ function handleMessage(ws, raw) {
       return err(p, 'Hanya Room Master yang dapat mengeluarkan Bot.');
     }
     const seatIdx = Number(m.seat);
-    if (!Number.isInteger(seatIdx) || seatIdx < 0 || seatIdx >= room.players.length) return;
+    if (!Number.isInteger(seatIdx) || seatIdx < 0 || seatIdx >= 4) return;
     const target = room.players[seatIdx];
     if (!target || !target.isBot) {
       return err(p, 'Hanya kursi Bot yang dapat dikeluarkan.');
     }
-    room.players.splice(seatIdx, 1);
-    room.log = `${target.name} dikeluarkan dari meja oleh Room Master.`;
+    room.players[seatIdx] = null;
+    room.log = `${target.name} dikeluarkan dari kursi P${seatIdx + 1} oleh Room Master.`;
     broadcast(room);
     broadcastPresence();
     return;
@@ -1641,21 +1665,22 @@ const wss = new WebSocket.Server({ server });
 function getPublicRoomsList() {
   const list = [];
   for (const room of rooms.values()) {
-    const humanCount = room.players.filter((pl) => !pl.isBot).length;
-    const botCount = room.players.filter((pl) => pl.isBot).length;
-    const hostPl = room.players.find((pl) => !pl.isBot) || room.players[0];
+    const humanCount = room.players.filter((pl) => pl && !pl.isBot).length;
+    const botCount = room.players.filter((pl) => pl && pl.isBot).length;
+    const totalSeats = room.players.filter(Boolean).length;
+    const hostPl = room.players.find((pl) => pl && !pl.isBot && pl.token === room.hostToken) || room.players.find((pl) => pl && !pl.isBot) || room.players.find(Boolean);
     list.push({
       code: room.code,
       phase: room.phase,
       round: room.round || 0,
       humanCount,
       botCount,
-      totalSeats: room.players.length,
+      totalSeats,
       spectatorCount: (room.spectators || []).length,
       targetScore: room.targetScore || 400,
       turnSec: Math.round((room.turnMs || TURN_MS) / 1000),
       hostName: hostPl ? hostPl.name : 'Host',
-      canJoin: room.phase === 'lobby' && room.players.length < 4,
+      canJoin: room.phase === 'lobby' && totalSeats < 4,
       canTakeBot: room.phase !== 'lobby' && botCount > 0,
       canSpectate: true
     });
