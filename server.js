@@ -450,9 +450,7 @@ function tryBotClose(room, cur, pIdx) {
   for (const t of cur.hand) {
     const rem = cur.hand.filter((c) => c !== t);
     let ms = null;
-    if (rem.length === 0) {
-      if (!needSeri && cur.melds.length > 0) ms = [];
-    } else if (rem.length <= 7) {
+    if (rem.length >= 3 && rem.length <= 7) {
       const fs = game.canFormAllMelds(rem, needSeri);
       if (fs) ms = fs.melds;
     }
@@ -1003,9 +1001,7 @@ function handleMessage(ws, raw) {
     for (const t of selected ? [selected] : p.hand) {
       const rem = p.hand.filter((c) => c !== t);
       let ms = null;
-      if (rem.length === 0) {
-        if (!needSeri && p.melds.length > 0) ms = [];
-      } else if (rem.length <= 7) {
+      if (rem.length >= 3 && rem.length <= 7) {
         const fs = game.canFormAllMelds(rem, needSeri);
         if (fs) ms = fs.melds;
       }
@@ -1020,6 +1016,9 @@ function handleMessage(ws, raw) {
     }
 
     if (!best) {
+      if (p.hand.length <= 2) {
+        return err(p, 'Sisa 1–2 kartu di tangan tidak bisa menutup. Ambil dari Deck dan buang 1 kartu.');
+      }
       return err(p, needSeri
         ? 'Sisa kartu di tangan belum tersusun menjadi kombinasi sah dan masih butuh minimal 1 Seri (kamu sudah pernah ambil buangan).'
         : 'Sisa kartu di tangan belum tersusun menjadi Seri/Tris yang sah untuk menutup.');
