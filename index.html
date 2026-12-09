@@ -368,8 +368,8 @@
   #pusat::-webkit-scrollbar { width: 6px; }
   #pusat::-webkit-scrollbar-track { background: transparent; }
   #pusat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; }
-  #meja.dalam-lobby #tangan, #meja.dalam-lobby #melds { display: none; }
-  #meja.dalam-lobby #saya { padding: 6px 12px; }
+  #felt.dalam-lobby #tangan, #felt.dalam-lobby #melds { display: none; }
+  #felt.dalam-lobby #saya { padding: 6px 12px; }
   .deckrow { order: 2; align-self: flex-end; display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; max-width: 100%; flex: 0 0 auto; margin-top: 2px; }
   .ular-wrap { order: 1; }
   .tumpuk { position: relative; width: calc(var(--mw)*1.18 + 6px); height: calc(var(--mw)*1.55); margin-bottom: 10px; flex: none; transition: transform .16s ease; }
@@ -4002,7 +4002,7 @@ function render() {
 
   const purpleSet = new Set(S.purpleIds || []);
 
-  $('meja').classList.toggle('dalam-lobby', lobby);
+  $('felt').classList.toggle('dalam-lobby', lobby);
   if (lobby) {
     const readyCount = P.filter(pl => pl.ready).length;
     const amReady = !!(mp && mp.ready);
