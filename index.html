@@ -1205,7 +1205,7 @@
 
 <div id="terbangLayer"></div>
 <div id="dragGhost"></div>
-<div id="rtcAudioContainer" style="display:none"></div>
+<div id="rtcAudioContainer" style="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"></div>
 <div id="bannerRonde"></div>
 
 <div id="app">
@@ -2410,10 +2410,24 @@ function syncRtcPeers() {
   }
 }
 
+function resumeAllRtcAudio() {
+  try {
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  } catch {}
+  for (const [key, entry] of rtcPeers.entries()) {
+    if (entry.audioEl && entry.audioEl.srcObject && entry.audioEl.paused) {
+      entry.audioEl.muted = mutedPeers.has(key);
+      entry.audioEl.play().catch(() => {});
+    }
+  }
+}
+document.addEventListener('pointerdown', resumeAllRtcAudio, { passive: true });
+document.addEventListener('keydown', resumeAllRtcAudio, { passive: true });
+
 function getOrCreatePeer(peerKey) {
   if (rtcPeers.has(peerKey)) return rtcPeers.get(peerKey);
   const pc = new RTCPeerConnection(RTC_CFG);
-  const entry = { pc, makingOffer: false, ignoreOffer: false, audioEl: null };
+  const entry = { pc, makingOffer: false, ignoreOffer: false, audioEl: null, pendingCandidates: [] };
   rtcPeers.set(peerKey, entry);
 
   const myKey = getMyRtcId() || '';
@@ -2486,15 +2500,25 @@ async function handleRtcSignal(fromKey, data) {
       if (entry.ignoreOffer) return;
 
       await pc.setRemoteDescription(data.description);
+      if (entry.pendingCandidates && entry.pendingCandidates.length) {
+        const queued = entry.pendingCandidates.splice(0);
+        for (const cand of queued) {
+          try { await pc.addIceCandidate(cand); } catch {}
+        }
+      }
       if (data.description.type === 'offer') {
         await pc.setLocalDescription();
         kirim({ t: 'rtc_signal', target: key, data: { description: pc.localDescription } });
       }
     } else if (data.candidate) {
-      try {
-        await pc.addIceCandidate(data.candidate);
-      } catch (errIce) {
-        if (!entry.ignoreOffer) console.warn('ICE error:', errIce);
+      if (!pc.remoteDescription || !pc.remoteDescription.type) {
+        entry.pendingCandidates.push(data.candidate);
+      } else {
+        try {
+          await pc.addIceCandidate(data.candidate);
+        } catch (errIce) {
+          if (!entry.ignoreOffer) console.warn('ICE error:', errIce);
+        }
       }
     }
   } catch (e) {
@@ -2518,21 +2542,12 @@ async function toggleMic() {
         });
         const resLocal = attachAnalyserToStream(localMicStream);
         if (resLocal) { localMicSource = resLocal.source; localMicAnalyser = resLocal.analyser; }
-        // Attach track ke semua peer manusia yang ada
-        S.players.forEach((pl, idx) => {
-          if (idx === S.me || pl.isBot) return;
-          const entry = getOrCreatePeer(idx);
-          const senders = entry.pc.getSenders();
-          for (const track of localMicStream.getTracks()) {
-            if (!senders.some(s => s.track === track)) {
-              entry.pc.addTrack(track, localMicStream);
-            }
-          }
-        });
       } else {
         localMicStream.getAudioTracks().forEach(t => { t.enabled = true; });
       }
       micActive = true;
+      syncRtcPeers();
+      resumeAllRtcAudio();
       kirim({ t: 'mic_state', on: true });
       bunyi('klik');
       updateMicButtonUI();
