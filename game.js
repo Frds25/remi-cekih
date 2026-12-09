@@ -177,7 +177,7 @@ function isCekihHandValid(player) {
 }
 
 function findCekihPlans(player, lock, preferredDiscardId = null) {
-  if (!player || lock || player.cekih) return [];
+  if (!player || player.cekih) return [];
   const hand = player.hand;
   if (hand.length < 3 || hand.length > 8) return [];
 
@@ -257,8 +257,8 @@ function getCekihSyncInfo(player, discard, deadCards, lock) {
 
   if (player.cekih) {
     simPlayer = player;
-  } else if (!lock) {
-    const plans = findCekihPlans(player, lock);
+  } else {
+    const plans = findCekihPlans(player, false);
     if (!plans.length) return null;
     cekihDiscardIds = [...new Set(plans.map((pl) => pl.discardCard.id))];
     const bestPlan = plans[0];
@@ -267,8 +267,6 @@ function getCekihSyncInfo(player, discard, deadCards, lock) {
       hand: player.hand.filter((c) => c.id !== bestPlan.discardCard.id),
       cekih: true
     };
-  } else {
-    return null;
   }
 
   const ownIds = new Set([
@@ -343,7 +341,7 @@ function evaluatePlayerStatus(room, pIdx) {
   let tersusun = 0;
   for (const m of bestMelds) tersusun += m.cards.length;
 
-  const cekih = !room.lock && !p.cekih && findCekihPlans(p, room.lock).length > 0;
+  const cekih = !p.cekih && findCekihPlans(p, false).length > 0;
   return { tersusun, toom, cekih };
 }
 
