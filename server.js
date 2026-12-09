@@ -233,6 +233,7 @@ function startRound(room, starterIdx = 0) {
   room.deadline = Date.now() + (room.turnMs || TURN_MS);
   room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
   broadcast(room);
+  broadcastPresence();
   scheduleBotIfNeeded(room);
 }
 
@@ -434,6 +435,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     room.log = `Ronde ${room.round} berakhir karena Deck habis (0 kartu)! Skor dihitung.`;
   }
 
+  broadcastPresence();
   if (endCheck) {
     room.phase = 'match_end';
     room.matchWinner = {
@@ -815,6 +817,7 @@ function handleMessage(ws, raw) {
     room.players.push(player);
     ws._room = room;
     ws._player = player;
+    broadcastPresence();
 
     ws.send(JSON.stringify({ t: 'session', token: player.token, room: room.code }));
 
@@ -1313,7 +1316,7 @@ function getOnlineUsersList() {
     const device = String(pres.device || 'Perangkat').trim().slice(0, 32) || 'Perangkat';
     const hasName = cleanName.length > 0;
     const label = hasName ? cleanName : device;
-    const status = r ? (r.phase === 'play' ? 'playing' : 'waiting') : 'lobby';
+    const status = r ? (r.phase === 'lobby' ? 'waiting' : 'playing') : 'lobby';
     list.push({
       id: client._clientId,
       label,
