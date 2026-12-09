@@ -852,7 +852,11 @@
       padding: 4px 5px;
       border-radius: 9px;
     }
-    .btn {
+    .online-row { display: flex; align-items: flex-end; gap: 8px; }
+    .online-row label { flex: 1 1 auto; min-width: 0; }
+    .online-row input { min-width: 0; width: 100%; }
+    #bAcakKode { flex: 0 0 auto; width: auto; min-width: 68px; padding: 10px 14px; }
+    #aksi .btn {
       width: 100%;
       padding: 4px 3px;
       font-size: .72rem;
@@ -860,7 +864,7 @@
       border-radius: 6px;
       text-align: center;
     }
-    .btn.util { padding: 3px 3px; font-size: .67rem; min-height: 26px; }
+    #aksi .btn.util { padding: 3px 3px; font-size: .67rem; min-height: 26px; }
     #petunjuk { font-size: .65rem; white-space: nowrap; text-overflow: ellipsis; }
   }
 
@@ -1391,7 +1395,7 @@ initListbox();
 // ---------- Logika Lokal, Prioritas Seri & Susunan ----------
 let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer, autoDir = 'seri', manualOrder = [], dragId = null, dropPlan = null;
 let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, myPendingDiscard = null, myPendingMelds = [];
-let sessionInfo = null, manualLeave = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
+let sessionInfo = null, manualLeave = false, reconnectTimer = null, reconnectAttempts = 0, autoRejoiningOnBoot = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
 const hiddenHandIds = new Set();
 let hideAllHandsForDeal = false;
 const SO = { S:0, H:1, D:2, C:3 };
@@ -2242,7 +2246,8 @@ function keluarKeLobi() {
   cleanupAllRTC();
   manualLeave = true;
   sessionInfo = null;
-  try { sessionStorage.removeItem('remi_session'); } catch {}
+  clearTimeout(reconnectTimer); reconnectAttempts = 0;
+  try { sessionStorage.removeItem('remi_session'); localStorage.removeItem('remi_session'); } catch {}
   if (ws) {
     try { kirim({ t: 'leave' }); } catch {}
     try { ws.close(); } catch {}
@@ -2300,10 +2305,41 @@ function hideRoomSplash(immediate) {
   }, wait);
 }
 
+function attemptReconnect() {
+  if (manualLeave || !sessionInfo) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  clearTimeout(reconnectTimer);
+  if (reconnectAttempts >= 15) {
+    pesan('Gagal menyambung ulang setelah beberapa percobaan. Silakan masuk kembali.');
+    return;
+  }
+  const delays = [1000, 2000, 3000, 5000];
+  const wait = delays[Math.min(reconnectAttempts, delays.length - 1)];
+  reconnectAttempts++;
+  if (!autoRejoiningOnBoot) {
+    pesan(`Koneksi terputus — menyambung ulang (${reconnectAttempts})...`, true);
+  }
+  reconnectTimer = setTimeout(() => {
+    if (!ws && sessionInfo && !manualLeave) {
+      sambungWS(() => kirim({ t: 'rejoin', token: sessionInfo.token, room: sessionInfo.room }));
+    }
+  }, wait);
+}
+
 function sambungWS(onOpenFn) {
-  if (ws) return;
+  if (ws) {
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
+    try { ws.close(); } catch {}
+    ws = null;
+  }
   ws = new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}`);
-  ws.onopen = onOpenFn;
+  ws.onopen = () => {
+    reconnectAttempts = 0;
+    clearTimeout(reconnectTimer);
+    if (typeof onOpenFn === 'function') onOpenFn();
+  };
+  ws.onerror = () => {};
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'rtc_signal') {
@@ -2311,8 +2347,13 @@ function sambungWS(onOpenFn) {
       return;
     }
     if (m.t === 'session') {
-      sessionInfo = { token: m.token, room: m.room };
-      try { sessionStorage.setItem('remi_session', JSON.stringify(sessionInfo)); } catch {}
+      reconnectAttempts = 0;
+      autoRejoiningOnBoot = false;
+      sessionInfo = { token: m.token, room: m.room, ts: Date.now() };
+      try {
+        sessionStorage.setItem('remi_session', JSON.stringify(sessionInfo));
+        localStorage.setItem('remi_session', JSON.stringify(sessionInfo));
+      } catch {}
       return;
     }
     if (m.t === 'notice') {
@@ -2322,16 +2363,22 @@ function sambungWS(onOpenFn) {
     if (m.t === 'err') {
       hideRoomSplash(true);
       pendingClearSel = false;
-      pesan(m.msg);
+      const wasBootRejoin = autoRejoiningOnBoot;
+      autoRejoiningOnBoot = false;
+      if (!wasBootRejoin) pesan(m.msg);
       const tumpukEl = document.querySelector('#pusat .tumpuk');
       if (tumpukEl) tumpukEl.classList.remove('menarik');
       if (!S.players.length) {
-        try { ws.close(); } catch {}
+        clearTimeout(reconnectTimer);
+        sessionInfo = null;
+        try { sessionStorage.removeItem('remi_session'); localStorage.removeItem('remi_session'); } catch {}
+        try { if (ws) ws.close(); } catch {}
         ws = null;
       }
       return;
     }
     if (m.t === 'state') {
+      reconnectAttempts = 0; autoRejoiningOnBoot = false;
       const { cw, ch } = getCardMetrics();
       const oldHandIds = new Set(prevHandIds);
       const oldDiscard = S.discard ? [...S.discard] : [];
@@ -2564,18 +2611,48 @@ function sambungWS(onOpenFn) {
     hideRoomSplash(true);
     ws = null;
     if (manualLeave) { manualLeave = false; return; }
-    if (sessionInfo && S.players.length) {
-      pesan('Koneksi terputus — mencoba menyambung ulang...');
-      setTimeout(() => {
-        if (!ws && sessionInfo) {
-          sambungWS(() => kirim({ t: 'rejoin', token: sessionInfo.token, room: sessionInfo.room }));
-        }
-      }, 1200);
-    } else {
-      pesan('Koneksi terputus. Muat ulang halaman.');
+    if (sessionInfo) {
+      attemptReconnect();
+    } else if (S.players.length) {
+      pesan('Koneksi terputus. Silakan masuk kembali ke meja.');
     }
   };
 }
+
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && sessionInfo && !manualLeave) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      reconnectAttempts = 0;
+      attemptReconnect();
+    }
+  }
+});
+window.addEventListener('online', () => {
+  if (sessionInfo && !manualLeave && (!ws || ws.readyState !== WebSocket.OPEN)) {
+    reconnectAttempts = 0;
+    attemptReconnect();
+  }
+});
+
+(function tryRestoreSessionOnBoot() {
+  try {
+    const raw = sessionStorage.getItem('remi_session') || localStorage.getItem('remi_session');
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || !saved.token || !saved.room) return;
+    if (saved.ts && (Date.now() - saved.ts) > 2 * 60 * 60 * 1000) {
+      localStorage.removeItem('remi_session');
+      return;
+    }
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (urlRoom && urlRoom.toUpperCase() !== saved.room) return;
+    sessionInfo = saved;
+    autoRejoiningOnBoot = true;
+    showRoomSplash(false, saved.room);
+    sambungWS(() => kirim({ t: 'rejoin', token: saved.token, room: saved.room }));
+  } catch {}
+})();
 
 let _inviteRoom = '';
 try {
