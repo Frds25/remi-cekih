@@ -11,7 +11,9 @@ process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:'
 const TURN_MS = 30000;
 const rooms = new Map();
 
-const LEADERBOARD_FILE = path.join(__dirname, 'leaderboard.json');
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
+const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const leaderboard = new Map();
 
 function loadLeaderboard() {
@@ -36,43 +38,100 @@ function saveLeaderboard() {
   } catch {}
 }
 
-function recordHumanRoundWin(player, mode) {
-  if (!player || player.isBot) return; // Bot tidak pernah dihitung
+function sanitizeAvatar(av) {
+  if (typeof av !== 'string') return '';
+  const s = av.trim();
+  if (!s.startsWith('data:image/') || s.length > 32000) return '';
+  return s;
+}
+
+function upsertProfile(name, avatar, stats) {
+  const dispName = String(name || '').trim().slice(0, 12);
+  if (!dispName || /^Bot\b/i.test(dispName)) return null;
+  const key = dispName.toLowerCase();
+  const cur = leaderboard.get(key) || {
+    key,
+    name: dispName,
+    roundsPlayed: 0,
+    wins: 0,
+    ngetoom: 0,
+    cekih: 0,
+    bestScore: 0,
+    avatar: '',
+    lastWinAt: 0
+  };
+  cur.name = dispName;
+  if (avatar !== undefined) cur.avatar = sanitizeAvatar(avatar);
+  if (stats && typeof stats === 'object') {
+    const rp = Number(stats.roundsPlayed) || 0;
+    const w = Number(stats.wins) || 0;
+    const ck = Number(stats.cekih) || 0;
+    const nt = Number(stats.ngetoom) || 0;
+    const bs = Number(stats.bestScore) || 0;
+    if (rp > (cur.roundsPlayed || 0)) cur.roundsPlayed = rp;
+    if (w > (cur.wins || 0)) cur.wins = w;
+    if (ck > (cur.cekih || 0)) cur.cekih = ck;
+    if (nt > (cur.ngetoom || 0)) cur.ngetoom = nt;
+    if (bs > (cur.bestScore || 0)) cur.bestScore = bs;
+  }
+  leaderboard.set(key, cur);
+  saveLeaderboard();
+  return cur;
+}
+
+function recordHumanRoundResult(player, isWinner, mode) {
+  if (!player || player.isBot) return;
   const dispName = String(player.originalName || player.name || '').trim().slice(0, 12);
   if (!dispName || /^Bot\b/i.test(dispName)) return;
   const key = dispName.toLowerCase();
   const cur = leaderboard.get(key) || {
     key,
     name: dispName,
+    roundsPlayed: 0,
     wins: 0,
     ngetoom: 0,
     cekih: 0,
     bestScore: 0,
+    avatar: player.avatar || '',
     lastWinAt: 0
   };
   cur.name = dispName;
-  cur.wins += 1;
-  if (mode === 'ngetoom') cur.ngetoom += 1;
-  if (mode === 'cekih') cur.cekih += 1;
-  if (player.score > cur.bestScore) cur.bestScore = player.score;
-  cur.lastWinAt = Date.now();
+  if (player.avatar) cur.avatar = player.avatar;
+  cur.roundsPlayed = (cur.roundsPlayed || 0) + 1;
+  if (isWinner) {
+    cur.wins = (cur.wins || 0) + 1;
+    if (mode === 'ngetoom') cur.ngetoom = (cur.ngetoom || 0) + 1;
+    if (mode === 'cekih') cur.cekih = (cur.cekih || 0) + 1;
+    cur.lastWinAt = Date.now();
+  }
+  if (player.score > (cur.bestScore || 0)) cur.bestScore = player.score;
   leaderboard.set(key, cur);
   saveLeaderboard();
 }
 
 function getTopLeaderboard(limit = 10) {
   return [...leaderboard.values()]
+    .filter((p) => (p.wins || 0) > 0)
     .sort((a, b) => b.wins - a.wins || b.bestScore - a.bestScore || b.lastWinAt - a.lastWinAt)
     .slice(0, limit)
-    .map(({ name, wins, ngetoom, cekih, bestScore }) => ({ name, wins, ngetoom, cekih, bestScore }));
+    .map(({ name, roundsPlayed, wins, ngetoom, cekih, bestScore, avatar }) => ({
+      name,
+      roundsPlayed: roundsPlayed || wins || 0,
+      wins: wins || 0,
+      ngetoom: ngetoom || 0,
+      cekih: cekih || 0,
+      bestScore: bestScore || 0,
+      avatar: avatar || ''
+    }));
 }
 
 loadLeaderboard();
 
 
-function createPlayer(ws, name, isBot = false) {
+function createPlayer(ws, name, isBot = false, avatar = '') {
   return {
     ws,
+    avatar: isBot ? '' : sanitizeAvatar(avatar),
     name,
     originalName: name,
     token: isBot ? null : crypto.randomBytes(8).toString('hex'),
@@ -143,6 +202,7 @@ function clearRoomTimers(room) {
 function buildPublicPlayersView(room, revealAll) {
   return room.players.map((pl) => ({
     name: pl.name,
+    avatar: pl.avatar || '',
     score: pl.score,
     n: pl.hand.length,
     melds: pl.melds,
@@ -510,9 +570,11 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     }
   }
 
-  if (winnerIdx !== null && room.players[winnerIdx] && !room.players[winnerIdx].isBot) {
-    recordHumanRoundWin(room.players[winnerIdx], mode);
-  }
+  room.players.forEach((pl, idx) => {
+    if (pl && !pl.isBot) {
+      recordHumanRoundResult(pl, winnerIdx === idx, mode);
+    }
+  });
   const endCheck = game.matchEnd(room.players.map((pl) => pl.score), room.targetScore);
   room.roundSummary = {
     round: room.round,
@@ -858,8 +920,25 @@ function handleMessage(ws, raw) {
   if (m.t === 'presence_hello') {
     const cleanName = String(m.name || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
     const cleanDev = String(m.device || 'Perangkat').trim().replace(/[\r\n\t]/g, '').slice(0, 32) || 'Perangkat';
-    ws._presence = { id: ws._clientId, name: cleanName, device: cleanDev };
+    const cleanAvatar = sanitizeAvatar(m.avatar);
+    ws._presence = { id: ws._clientId, name: cleanName, device: cleanDev, avatar: cleanAvatar };
+    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, m.stats);
     broadcastPresence();
+    return;
+  }
+
+  if (m.t === 'sync_profile') {
+    const cleanName = String(m.name || (ws._presence && ws._presence.name) || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
+    const cleanAvatar = sanitizeAvatar(m.avatar);
+    if (ws._presence) {
+      if (cleanName) ws._presence.name = cleanName;
+      if (m.avatar !== undefined) ws._presence.avatar = cleanAvatar;
+    }
+    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, m.stats);
+    if (ws._player && !ws._player.isBot && m.avatar !== undefined) {
+      ws._player.avatar = cleanAvatar;
+      if (ws._room) broadcast(ws._room);
+    }
     return;
   }
 
@@ -927,7 +1006,8 @@ function handleMessage(ws, raw) {
     }
 
     const name = String(m.name || '').trim().slice(0, 12) || `Pemain ${room.players.length + 1}`;
-    const player = createPlayer(ws, name, false);
+    const av = sanitizeAvatar(m.avatar || (ws._presence && ws._presence.avatar) || '');
+    const player = createPlayer(ws, name, false, av);
     if (!room.hostToken) room.hostToken = player.token;
     room.players.push(player);
     ws._room = room;
@@ -1051,6 +1131,7 @@ function handleMessage(ws, raw) {
     bp.isBot = false;
     bp.disconnected = false;
     bp.rtcEpoch = (bp.rtcEpoch || 1) + 1;
+    bp.avatar = sanitizeAvatar(m.avatar || (ws._presence && ws._presence.avatar) || '');
     bp.name = name;
     bp.originalName = name;
     bp.token = crypto.randomBytes(8).toString('hex');
