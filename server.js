@@ -485,6 +485,7 @@ function scheduleBotIfNeeded(room) {
   if (!cur || !cur.isBot) return;
 
   room.botTimer = setTimeout(() => {
+    try {
     if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
 
     if (room.step === 'overflow') {
@@ -593,6 +594,23 @@ function scheduleBotIfNeeded(room) {
         performDiscard(room, room.turn, discardCard.id);
       } else {
         advanceTurn(room);
+      }
+    }
+    } catch (err) {
+      console.error('botTimer error:', err);
+      if (room.phase === 'play' && room.players[room.turn] === cur) {
+        if (room.step === 'draw') {
+          if (room.deck.length === 0) {
+            finishRound(room, null, 'deck_empty', null, null);
+            return;
+          }
+          cur.hand.push(room.deck.pop());
+          if (room.deck.length === 0) room.finalRoundTurn = true;
+          room.step = 'act';
+        }
+        const fb = game.bestBotDiscard(cur.hand);
+        if (fb) performDiscard(room, room.turn, fb.id);
+        else advanceTurn(room);
       }
     }
   }, 550);
@@ -1127,7 +1145,8 @@ setInterval(() => {
   for (const room of rooms.values()) {
     if (room.phase !== 'play' || !room.deadline || now < room.deadline) continue;
     const cur = room.players[room.turn];
-    if (!cur || cur.isBot) continue;
+    if (!cur) continue;
+    if (cur.isBot && now < room.deadline + 3000) continue;
 
     if (room.step === 'overflow') {
       performOverflowDiscard(room, room.turn, 0);
