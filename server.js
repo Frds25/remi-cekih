@@ -200,20 +200,30 @@ function clearRoomTimers(room) {
 }
 
 function buildPublicPlayersView(room, revealAll) {
-  return room.players.map((pl) => ({
-    name: pl.name,
-    avatar: pl.avatar || '',
-    score: pl.score,
-    n: pl.hand.length,
-    melds: pl.melds,
-    cekih: pl.cekih,
-    deadPenalty: pl.deadPenalty || 0,
-    micOn: !!pl.micOn,
-    rtcEpoch: pl.rtcEpoch || 1,
-    ready: !!pl.ready,
-    isBot: pl.isBot,
-    openHand: revealAll ? pl.hand : null
-  }));
+  return room.players.map((pl) => {
+    const lbEntry = !pl.isBot ? leaderboard.get(String(pl.name || '').trim().toLowerCase()) : null;
+    return {
+      name: pl.name,
+      avatar: pl.avatar || '',
+      score: pl.score,
+      n: pl.hand.length,
+      melds: pl.melds,
+      cekih: pl.cekih,
+      deadPenalty: pl.deadPenalty || 0,
+      micOn: !!pl.micOn,
+      rtcEpoch: pl.rtcEpoch || 1,
+      ready: !!pl.ready,
+      isBot: pl.isBot,
+      openHand: revealAll ? pl.hand : null,
+      stats: lbEntry ? {
+        roundsPlayed: lbEntry.roundsPlayed || lbEntry.wins || 0,
+        wins: lbEntry.wins || 0,
+        cekih: lbEntry.cekih || 0,
+        ngetoom: lbEntry.ngetoom || 0,
+        bestScore: lbEntry.bestScore || 0
+      } : null
+    };
+  });
 }
 
 function broadcast(room) {
