@@ -1166,6 +1166,9 @@
   .room-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
   .room-title { font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .room-code-pill { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: rgba(84,233,138,.12); color: #54E98A; border: 1px solid rgba(84,233,138,.3); }
+  .room-mode-pill { font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; letter-spacing: .2px; white-space: nowrap; }
+  .room-mode-pill.online { background: rgba(56,189,248,.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,.32); }
+  .room-mode-pill.ai { background: rgba(251,191,36,.14); color: #fde68a; border: 1px solid rgba(251,191,36,.32); }
   .room-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .room-actions { display: flex; gap: 5px; flex: none; }
   .btn-spectate {
@@ -1986,8 +1989,9 @@ function parseCardId(id) {
 }
 
 function getSeatEl(seatIdx) {
-  if (seatIdx === S.me) return $('tangan') || $('saya');
-  const rel = (seatIdx - S.me + 4) % 4;
+  const viewMe = S.isSpectator ? 0 : S.me;
+  if (seatIdx === viewMe) return $('tangan') || $('saya');
+  const rel = (seatIdx - viewMe + 4) % 4;
   return $('seat' + rel) || $('pusat');
 }
 
@@ -2075,9 +2079,10 @@ function animasiBagiKartu(extraCardForMe = null) {
   const fromPt = pusatRect(deckEl, cw, ch);
   const myCardEls = [...document.querySelectorAll('#tangan .card')];
 
+  const viewMe = S.isSpectator ? 0 : S.me;
   const seatCards = [0, 1, 2, 3].map((s) => {
-    if (s === S.me) return myCardEls;
-    const rel = (s - S.me + 4) % 4;
+    if (s === viewMe) return S.isSpectator ? [...document.querySelectorAll('#tangan .mb')] : myCardEls;
+    const rel = (s - viewMe + 4) % 4;
     const backs = [...document.querySelectorAll(`#seat${rel} .kipas .mb`)];
     backs.forEach((b) => { b.style.opacity = '0'; });
     return backs;
@@ -2715,7 +2720,7 @@ function renderPublicRooms() {
     actions.push(`<button type="button" class="btn-spectate" data-spectate-room="${esc(r.code)}">Tonton</button>`);
     return `<div class="room-item">
       <div class="room-meta">
-        <div class="room-title"><span class="room-code-pill">#${esc(r.code)}</span><span>${esc(r.hostName)}</span></div>
+        <div class="room-title"><span class="room-code-pill">#${esc(r.code)}</span><span class="room-mode-pill ${r.botCount > 0 || String(r.code).startsWith('SOLO_') ? 'ai' : 'online'}">${r.botCount > 0 || String(r.code).startsWith('SOLO_') ? '🤖 Laga vs AI' : '🌐 Laga Online'}</span><span>${esc(r.hostName)}</span></div>
         <div class="room-sub">${esc(statusLabel)} • ${r.targetScore} pts • ${r.turnSec}s${specTxt}</div>
       </div>
       <div class="room-actions">${actions.join('')}</div>
@@ -2898,7 +2903,7 @@ function sambungWS(onOpenFn) {
     }
     if (m.t === 'state') {
       reconnectAttempts = 0; autoRejoiningOnBoot = false;
-      if (pendingInviteTargetId && m.state && m.state.phase === 'lobby') {
+      if (pendingInviteTargetId && m.phase === 'lobby') {
         const tid = pendingInviteTargetId;
         pendingInviteTargetId = null;
         kirim({ t: 'invite_player', targetId: tid });
@@ -3692,7 +3697,10 @@ function render() {
       ? (queued ? '⏳ Antre Ganti Bot (Batal)' : '🤖 Ganti Bot (Akhir Ronde)')
       : '🤖 Gantikan Kursi Bot';
     specBar.style.display = 'flex';
-    specBar.innerHTML = `<span>👁 <b>Mode Penonton</b> • Nyalakan <b>🎤 Mic</b> di atas untuk mengobrol</span>`
+    const modeBadge = (hasBotSeat || String(S.code || '').startsWith('SOLO_'))
+      ? '<span class="room-mode-pill ai">🤖 Laga vs AI</span>'
+      : '<span class="room-mode-pill online">🌐 Laga Online</span>';
+    specBar.innerHTML = `<span>👁 <b>Mode Penonton</b> ${modeBadge} • Nyalakan <b>🎤 Mic</b> di atas untuk mengobrol</span>`
       + (hasBotSeat ? `<button type="button" class="btn ${queued ? '' : 'utama'}" id="bSpecTakeBot" style="padding:5px 12px;font-size:.76rem">${takeBtnLabel}</button>` : '')
       + `<button type="button" class="btn" id="bSpecKeluar" style="padding:5px 12px;font-size:.76rem">Keluar</button>`;
     if ($('bSpecTakeBot')) $('bSpecTakeBot').onclick = () => takeoverBotRoom(S.code, queued && S.phase === 'play');
