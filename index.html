@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11151a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Remi Cekih">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <title>Remi Cekih</title>
 <style>
   :root {
@@ -957,6 +964,7 @@
       </div>
     </div>
     <div class="lobby-nav-actions">
+      <button type="button" class="lobby-top-btn" id="bInstallApp" style="display:none;border-color:var(--accent);color:#4ade80">Install App</button>
       <button type="button" class="lobby-top-btn" id="bTopLobby">Top Pemain</button>
       <button type="button" class="lobby-top-btn" id="bAturanLobby">Panduan Aturan</button>
     </div>
@@ -3769,6 +3777,36 @@ $('bSuara').onclick = () => {
 let _resT; addEventListener('resize', () => { clearTimeout(_resT); _resT = setTimeout(render, 80); });
 addEventListener('orientationchange', () => setTimeout(render, 120));
 render();
+
+// ---------- PWA Service Worker & Install Prompt ----------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+let _deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+  const btn = $('bInstallApp');
+  if (btn) btn.style.display = 'inline-flex';
+});
+window.addEventListener('appinstalled', () => {
+  _deferredInstallPrompt = null;
+  const btn = $('bInstallApp');
+  if (btn) btn.style.display = 'none';
+});
+if ($('bInstallApp')) {
+  $('bInstallApp').onclick = async () => {
+    if (!_deferredInstallPrompt) return;
+    bunyi('klik');
+    _deferredInstallPrompt.prompt();
+    try { await _deferredInstallPrompt.userChoice; } catch {}
+    _deferredInstallPrompt = null;
+    $('bInstallApp').style.display = 'none';
+  };
+}
+
 </script>
 </body>
 </html>
