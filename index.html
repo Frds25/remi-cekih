@@ -440,11 +440,19 @@
   #tangan .card + .card { margin-left: var(--overlap); }
   #tangan .card:hover { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 10px)) scale(1.03); z-index: 25 !important; }
   #tangan .card.pilih { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 18px)) scale(1.05); box-shadow: 0 0 0 2.5px var(--amber-bright), 0 8px 16px rgba(0,0,0,0.55); z-index: 28 !important; }
-  #tangan .card.dragging { opacity: .38; transform: rotate(0deg) translateY(-8px) scale(.94); }
-  #tangan .card.drop-before { box-shadow: -4px 0 0 2.5px var(--accent-bright) !important; }
-  #tangan .card.drop-after { box-shadow: 4px 0 0 2.5px var(--accent-bright) !important; }
+  #tangan .card[draggable="true"] { touch-action: none; }
+  #tangan .card.dragging, #tangan .card.dragging:hover { opacity: .32; transform: rotate(0deg) translateY(-6px) scale(.94); }
+  #tangan .card.drop-before::after,
+  #tangan .card.drop-after::after {
+    content: ''; position: absolute; top: -4px; bottom: -4px; width: 4px;
+    border-radius: 999px; background: var(--accent-bright);
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+    pointer-events: none; z-index: 40;
+  }
+  #tangan .card.drop-before::after { left: -5px; }
+  #tangan .card.drop-after::after { right: -5px; }
   .ular-wrap.drop-zone-aktif { border-color: var(--amber-bright) !important; border-style: solid !important; background: rgba(217, 119, 6, 0.14) !important; }
-  .grup.drop-zone-aktif { border-color: var(--accent-bright) !important; box-shadow: 0 0 0 2px var(--accent-bright) !important; transform: scale(1.05); }
+  .grup.drop-zone-aktif { border-color: var(--accent-bright) !important; box-shadow: 0 0 0 2px var(--accent-bright) !important; background: rgba(34, 197, 94, 0.14) !important; }
   #dragGhost {
     position: fixed; left: 0; top: 0; pointer-events: none; z-index: 150;
     width: var(--hcw); height: calc(var(--hcw)*1.42);
@@ -2996,6 +3004,7 @@ function render() {
   const maxArcPx = vw <= 640 ? 2 : (vh < 560 ? 6 : 13);
   const normMid = Math.max(1, mid);
 
+  if (dragId && (S.phase !== 'play' || isOverflow || !S.hand.some(c => c.id === dragId))) resetAllDragState();
   tanganEl.innerHTML = handSorted.map((c, i) => {
     const offset = i - mid;
     const rot = (offset * rotStep).toFixed(2);
@@ -3004,7 +3013,8 @@ function render() {
     if (!isOverflow && grupTags[i] === -1 && nearIdx.has(i)) gCls += 'grup-tunggu ';
     if (!isOverflow && cekihCandSet.has(c.id)) gCls += 'cekih-buang-kandidat ';
     const flyCls = (hideAllHandsForDeal || hiddenHandIds.has(c.id)) ? 'sedang-terbang ' : '';
-    return face(c, flyCls + gCls + (sel.has(c.id) ? 'pilih ' : '') + (!isOverflow && gaps.has(i) ? 'gap' : ''), `${isOverflow ? '' : 'draggable="true" '}style="--rot:${rot}deg;--arc:${arc}px;z-index:${i + 1}"`);
+    const dragCls = (dragId === c.id && !isOverflow) ? 'dragging ' : '';
+    return face(c, flyCls + dragCls + gCls + (sel.has(c.id) ? 'pilih ' : '') + (!isOverflow && gaps.has(i) ? 'gap' : ''), `${isOverflow ? '' : 'draggable="true" '}style="--rot:${rot}deg;--arc:${arc}px;z-index:${i + 1}"`);
   }).join('');
 
   const purpleSet = new Set(S.purpleIds || []);
@@ -3274,8 +3284,21 @@ $('tangan').addEventListener('keydown', (e) => {
 
 function clearDropZones() {
   document.querySelectorAll('.drop-zone-aktif').forEach(el => el.classList.remove('drop-zone-aktif'));
+}
+function hideDragGhost() {
   const g = $('dragGhost');
-  if (g) { g.style.display = 'none'; g.innerHTML = ''; }
+  if (g) { g.style.display = 'none'; g.innerHTML = ''; g.removeAttribute('data-id'); }
+}
+function showDragGhost(cardObj, clientX, clientY) {
+  const ghost = $('dragGhost');
+  if (!ghost || !cardObj) return;
+  if (ghost.dataset.id !== cardObj.id) {
+    ghost.innerHTML = art(cardObj);
+    ghost.dataset.id = cardObj.id;
+  }
+  ghost.style.display = 'block';
+  const gw = ghost.offsetWidth || 54, gh = ghost.offsetHeight || 76;
+  ghost.style.transform = `translate3d(${(clientX - gw / 2).toFixed(1)}px, ${(clientY - gh * 0.7).toFixed(1)}px, 0) scale(1.06)`;
 }
 
 function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
@@ -3392,11 +3415,16 @@ $('tangan').addEventListener('dragstart', (e) => {
   const b = e.target.closest('.card'); if (!b) return;
   dragId = b.dataset.id;
   dropPlan = null;
-  b.classList.add('dragging');
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', dragId); } catch {}
   }
+  const activeId = dragId;
+  requestAnimationFrame(() => {
+    if (dragId !== activeId) return;
+    const el = document.querySelector(`#tangan .card[data-id="${activeId}"]`);
+    if (el) el.classList.add('dragging');
+  });
 });
 
 function updateDropPreview(clientX) {
@@ -3412,6 +3440,9 @@ function updateDropPreview(clientX) {
   }
 
   dropPlan = { insertBeforeIdx };
+  const fromIdx = cardEls.findIndex(el => el.dataset.id === dragId);
+  if (fromIdx !== -1 && (insertBeforeIdx === fromIdx || insertBeforeIdx === fromIdx + 1)) return;
+
   if (insertBeforeIdx < cardEls.length) {
     if (cardEls[insertBeforeIdx].dataset.id !== dragId) cardEls[insertBeforeIdx].classList.add('drop-before');
   } else {
@@ -3448,7 +3479,14 @@ $('tangan').addEventListener('drop', (e) => {
   e.preventDefault();
   commitDropPlan();
 });
-$('tangan').addEventListener('dragend', () => { dragId = null; dropPlan = null; clearDropZones(); render(); });
+function resetAllDragState() {
+  dragId = null; dropPlan = null; isTouchDragging = false; touchDropTarget = null;
+  document.querySelectorAll('#tangan .card').forEach(el => el.classList.remove('dragging', 'drop-before', 'drop-after'));
+  clearDropZones();
+  hideDragGhost();
+}
+$('tangan').addEventListener('dragend', () => { resetAllDragState(); render(); });
+window.addEventListener('dragend', () => { if (dragId) { resetAllDragState(); render(); } });
 
 let touchStartX = 0, touchStartY = 0, isTouchDragging = false, touchDropTarget = null;
 $('tangan').addEventListener('touchstart', (e) => {
@@ -3473,21 +3511,16 @@ $('tangan').addEventListener('touchmove', (e) => {
   if (!isTouchDragging) return;
   e.preventDefault();
 
+  const cardObj = S.hand.find(c => c.id === dragId);
+  if (!cardObj) { resetAllDragState(); return; }
+  showDragGhost(cardObj, t.clientX, t.clientY);
+
   const tanganRect = $('tangan').getBoundingClientRect();
   const canAct = S.phase === 'play' && S.turn === S.me && S.step === 'act';
   if (canAct && t.clientY < tanganRect.top - 8) {
     document.querySelectorAll('#tangan .card').forEach(el => el.classList.remove('drop-before', 'drop-after'));
     dropPlan = null;
     clearDropZones();
-
-    const ghost = $('dragGhost');
-    const cardObj = S.hand.find(c => c.id === dragId);
-    if (ghost && cardObj) {
-      if (!ghost.innerHTML) ghost.innerHTML = art(cardObj);
-      const gw = ghost.offsetWidth || 54, gh = ghost.offsetHeight || 76;
-      ghost.style.display = 'block';
-      ghost.style.transform = `translate3d(${(t.clientX - gw / 2).toFixed(1)}px, ${(t.clientY - gh * 0.7).toFixed(1)}px, 0) scale(1.06)`;
-    }
 
     touchDropTarget = null;
     const els = document.elementsFromPoint ? document.elementsFromPoint(t.clientX, t.clientY) : [document.elementFromPoint(t.clientX, t.clientY)].filter(Boolean);
@@ -3497,14 +3530,14 @@ $('tangan').addEventListener('touchmove', (e) => {
         const ownerIdx = +grupEl.dataset.owner, meldIdx = +grupEl.dataset.meld;
         const mCards = S.players[ownerIdx] && S.players[ownerIdx].melds && S.players[ownerIdx].melds[meldIdx];
         const myMelds = (S.players[S.me] || {}).melds || [];
-        if (cardObj && mCards && cekBisaSambungMeja(mCards, cardObj, myMelds)) {
+        if (mCards && cekBisaSambungMeja(mCards, cardObj, myMelds)) {
           grupEl.classList.add('drop-zone-aktif');
           touchDropTarget = { type: 'extend', owner: ownerIdx, meld: meldIdx, x: t.clientX, y: t.clientY };
           return;
         }
       }
       const ularWrap = el.closest && el.closest('.ular-wrap');
-      if (ularWrap && cardObj && cardObj.rank !== 0) {
+      if (ularWrap && cardObj.rank !== 0) {
         ularWrap.classList.add('drop-zone-aktif');
         touchDropTarget = { type: 'discard', x: t.clientX, y: t.clientY };
         return;
@@ -3523,6 +3556,7 @@ $('tangan').addEventListener('touchend', () => {
   const draggedId = dragId;
   touchDropTarget = null;
   clearDropZones();
+  hideDragGhost();
 
   if (isTouchDragging && target) {
     const ghostPt = { x: target.x - 24, y: target.y - 40 };
@@ -3536,6 +3570,12 @@ $('tangan').addEventListener('touchend', () => {
   if (isTouchDragging) commitDropPlan();
   else { dragId = null; dropPlan = null; }
   isTouchDragging = false;
+});
+
+$('tangan').addEventListener('touchcancel', () => {
+  if (!dragId) return;
+  resetAllDragState();
+  render();
 });
 
 $('pusat').addEventListener('change', (e) => {
