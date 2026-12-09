@@ -617,8 +617,8 @@
   }
   .lobby-nav {
     flex: 0 0 auto;
-    width: 100%; max-width: 1040px; margin: 0 auto;
-    padding: 14px 20px;
+    width: 100%; max-width: 1120px; margin: 0 auto;
+    padding: 12px 24px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     border-bottom: 1px solid var(--border);
   }
@@ -642,11 +642,11 @@
 
   .lobby-main {
     flex: 1 0 auto;
-    width: 100%; max-width: 1040px; margin: 0 auto;
-    padding: 24px 20px 32px;
+    width: 100%; max-width: 1120px; margin: 0 auto;
+    padding: 18px 24px 28px;
     display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: 18px;
     align-items: start;
   }
   .panel {
@@ -689,24 +689,31 @@
   .online-row input { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; letter-spacing: 2px; font-weight: 700; width: 100%; }
   .panel .btn { padding: 11px 16px; border-radius: 8px; font-size: .86rem; }
 
-  .lobby-side { display: flex; flex-direction: column; gap: 16px; }
+  .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
   .side-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 11px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
   }
-  .side-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .side-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 9px; }
   .side-card-head h3 { margin: 0; font-size: .95rem; font-weight: 700; color: var(--text); }
   .side-card-sub { font-size: .74rem; color: var(--muted); }
   .rules-quick { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: .8rem; line-height: 1.45; color: var(--muted); }
   .rules-quick b { color: var(--text); font-weight: 600; }
 
   @media (max-width: 780px) {
-    .lobby-nav { padding: 12px 14px; }
-    .lobby-main { grid-template-columns: 1fr; padding: 16px 14px 28px; gap: 14px; }
-    .lobby-side { display: contents; }
-    #lobbyProfileCard { order: -1; }
-    .panel { padding: 18px; }
-    .side-card { padding: 16px; }
+    .lobby-nav { padding: 10px 14px; }
+    .lobby-main { grid-template-columns: 1fr; padding: 12px 14px 24px; gap: 12px; }
+    .lobby-col-left, .lobby-col-right, .lobby-side { display: contents; }
+    #lobbyProfileCard { order: 1; }
+    #gabung { order: 2; }
+    #lobbyRoomsCard { order: 3; }
+    #lobbyOnlineCard { order: 4; }
+    #lobbyTopCard { order: 5; }
+    #lobbyRulesCard { order: 6; }
+    .panel { padding: 16px; gap: 12px; }
+    .side-card { padding: 14px 15px; gap: 10px; }
   }
 
   /* Area Buangan */
@@ -960,8 +967,21 @@
     /* Pusat landscape: Buangan & Deck/Kartu Mati sejajar kiri-kanan agar hemat tinggi */
     .seat { max-height: 100%; overflow-y: auto; overflow-x: hidden; }
     .seat .giliran-tag { top: 2px; right: 3px; font-size: .5rem; padding: 1px 4px; }
-    .lobby-nav { padding: 8px 14px; }
-    .lobby-main { padding: 10px 14px 20px; gap: 12px; }
+    .lobby-nav { padding: 7px 14px; }
+    .lobby-brand-text span { display: none; }
+    .lobby-logo { width: 30px; height: 30px; font-size: .92rem; }
+    .lobby-top-btn { padding: 5px 10px; font-size: .74rem; }
+    .lobby-main {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      padding: 10px 14px 18px;
+      gap: 12px;
+      align-items: start;
+    }
+    .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 10px; }
+    #lobbyProfileCard, #gabung, #lobbyRoomsCard, #lobbyOnlineCard, #lobbyTopCard, #lobbyRulesCard { order: 0; }
+    .panel { padding: 13px 14px; gap: 10px; }
+    .side-card { padding: 12px 14px; gap: 8px; }
+    #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 155px; }
     .lobby-placard { padding: 8px 12px; gap: 5px; margin: auto; }
     #pusat {
       flex-direction: row; align-items: stretch; justify-content: center;
@@ -1356,7 +1376,30 @@
   </nav>
 
   <main class="lobby-main">
-    <form class="panel" id="gabung">
+    <div class="lobby-col-left">
+      <div class="side-card" id="lobbyProfileCard">
+        <div class="side-card-head">
+          <h3>Profil &amp; Statistik</h3>
+          <span class="side-card-sub">Atur nama &amp; foto</span>
+        </div>
+        <div class="profile-head">
+          <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
+            <span id="profileAvatarInner">?</span>
+            <span class="profile-avatar-edit">Foto</span>
+          </button>
+          <div class="profile-meta">
+            <input id="nama" class="profile-name-input" maxlength="12" placeholder="Ketik namamu..." autocomplete="off">
+            <div class="profile-sub">
+              <span id="profileWinSummary">Menang: 0/0 ronde</span>
+              <button type="button" class="btn-mini" id="bHapusAvatar" style="display:none;padding:1px 6px;font-size:.6rem">Hapus Foto</button>
+            </div>
+          </div>
+        </div>
+        <div id="lobbyProfileBox"></div>
+        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
+      </div>
+
+      <form class="panel" id="gabung">
       <div class="panel-head">
         <h2>Masuk ke Meja</h2>
         <span class="lobby-badge">4 Pemain • Online / Bot</span>
@@ -1399,62 +1442,9 @@
           </select>
         </label>
       </div>
-    </form>
+      </form>
 
-    <aside class="lobby-side">
-      <div class="side-card" id="lobbyProfileCard">
-        <div class="side-card-head">
-          <h3>Profil &amp; Statistik</h3>
-          <span class="side-card-sub">Atur nama &amp; foto</span>
-        </div>
-        <div class="profile-head">
-          <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
-            <span id="profileAvatarInner">?</span>
-            <span class="profile-avatar-edit">Foto</span>
-          </button>
-          <div class="profile-meta">
-            <input id="nama" class="profile-name-input" maxlength="12" placeholder="Ketik namamu..." autocomplete="off">
-            <div class="profile-sub">
-              <span id="profileWinSummary">Menang: 0/0 ronde</span>
-              <button type="button" class="btn-mini" id="bHapusAvatar" style="display:none;padding:1px 6px;font-size:.6rem">Hapus Foto</button>
-            </div>
-          </div>
-        </div>
-        <div id="lobbyProfileBox"></div>
-        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
-      </div>
-
-      <div class="side-card">
-        <div class="side-card-head">
-          <h3>Meja Aktif (Publik)</h3>
-          <span class="side-card-sub" id="roomCountBadge">0 meja</span>
-        </div>
-        <div id="lobbyRoomsBox">
-          <p class="kecil" style="padding:8px 0;text-align:center">Belum ada meja aktif.</p>
-        </div>
-      </div>
-
-      <div class="side-card">
-        <div class="side-card-head">
-          <h3>Pemain Online</h3>
-          <span class="side-card-sub" id="onlineCountBadge">Memeriksa...</span>
-        </div>
-        <div id="lobbyOnlineBox">
-          <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
-        </div>
-      </div>
-
-      <div class="side-card">
-        <div class="side-card-head">
-          <h3>Top Pemain</h3>
-          <span class="side-card-sub">Kemenangan ronde (non-Bot)</span>
-        </div>
-        <div id="lobbyTopBox">
-          <p class="kecil" style="padding:10px 0;text-align:center">Memuat peringkat...</p>
-        </div>
-      </div>
-
-      <div class="side-card">
+      <div class="side-card" id="lobbyRulesCard">
         <div class="side-card-head">
           <h3>Ringkasan Aturan</h3>
           <span class="side-card-sub">Standar Meja</span>
@@ -1464,6 +1454,38 @@
           <li><b>Ambil Buangan:</b> Wajib menyertakan minimal 2 kartu non-Joker dari tangan.</li>
           <li><b>Arah Cekih:</b> Berurutan P1 → P2 → P3 → P4 → P1 pada buangan terbaru.</li>
         </ul>
+      </div>
+    </div>
+
+    <aside class="lobby-col-right lobby-side">
+      <div class="side-card" id="lobbyRoomsCard">
+        <div class="side-card-head">
+          <h3>Meja Aktif (Publik)</h3>
+          <span class="side-card-sub" id="roomCountBadge">0 meja</span>
+        </div>
+        <div id="lobbyRoomsBox">
+          <p class="kecil" style="padding:8px 0;text-align:center">Belum ada meja aktif.</p>
+        </div>
+      </div>
+
+      <div class="side-card" id="lobbyOnlineCard">
+        <div class="side-card-head">
+          <h3>Pemain Online</h3>
+          <span class="side-card-sub" id="onlineCountBadge">Memeriksa...</span>
+        </div>
+        <div id="lobbyOnlineBox">
+          <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
+        </div>
+      </div>
+
+      <div class="side-card" id="lobbyTopCard">
+        <div class="side-card-head">
+          <h3>Top Pemain</h3>
+          <span class="side-card-sub">Kemenangan ronde (non-Bot)</span>
+        </div>
+        <div id="lobbyTopBox">
+          <p class="kecil" style="padding:10px 0;text-align:center">Memuat peringkat...</p>
+        </div>
       </div>
     </aside>
   </main>
