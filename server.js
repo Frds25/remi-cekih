@@ -738,6 +738,61 @@ function handleMessage(ws, raw) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'ping') { try { if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"pong"}'); } catch {} return; }
 
+  if (m.t === 'presence_hello') {
+    const cleanName = String(m.name || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
+    const cleanDev = String(m.device || 'Perangkat').trim().replace(/[\r\n\t]/g, '').slice(0, 32) || 'Perangkat';
+    ws._presence = { id: ws._clientId, name: cleanName, device: cleanDev };
+    broadcastPresence();
+    return;
+  }
+
+  if (m.t === 'invite_player') {
+    const room = ws._room;
+    const p = ws._player;
+    if (!room || !p) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Masuk atau buat meja terlebih dahulu untuk mengundang pemain.' }));
+      return;
+    }
+    if (room.phase !== 'lobby') {
+      return err(p, 'Undangan hanya bisa dikirim saat meja masih menunggu pemain.');
+    }
+    if (room.players.length >= 4) {
+      return err(p, 'Meja sudah penuh (4/4).');
+    }
+    const targetId = String(m.targetId || '');
+    let targetWs = null;
+    for (const c of wss.clients) {
+      if (c.readyState === WebSocket.OPEN && c._clientId === targetId) {
+        targetWs = c;
+        break;
+      }
+    }
+    if (!targetWs) {
+      return err(p, 'Pemain tersebut sudah offline.');
+    }
+    if (targetWs._room === room) {
+      return err(p, 'Pemain tersebut sudah berada di meja ini.');
+    }
+    const senderPres = ws._presence || {};
+    const fromLabel = p.name || senderPres.device || 'Pemain';
+    try {
+      targetWs.send(JSON.stringify({
+        t: 'invite_received',
+        fromName: fromLabel,
+        fromDevice: senderPres.device || '',
+        roomCode: room.code,
+        targetScore: room.targetScore || 400,
+        turnSec: Math.round((room.turnMs || TURN_MS) / 1000)
+      }));
+      const targetPres = targetWs._presence || {};
+      const targetLabel = (targetWs._player && targetWs._player.name) || targetPres.name || targetPres.device || 'Pemain';
+      ws.send(JSON.stringify({ t: 'notice', msg: `Undangan meja #${room.code} dikirim ke ${targetLabel}!` }));
+    } catch {
+      err(p, 'Gagal mengirim undangan.');
+    }
+    return;
+  }
+
   if (m.t === 'join') {
     if (ws._room) detachSocketFromRoom(ws);
 
@@ -804,6 +859,7 @@ function handleMessage(ws, raw) {
     target.name = target.originalName;
     ws._room = room;
     ws._player = target;
+    broadcastPresence();
     try { ws.send(JSON.stringify({ t: 'session', token: target.token, room: room.code })); } catch {}
     room.log = `${target.name} kembali terhubung ke meja.`;
     broadcast(room);
@@ -819,6 +875,7 @@ function handleMessage(ws, raw) {
 
   if (m.t === 'leave') {
     detachSocketFromRoom(ws, 'leave');
+    broadcastPresence();
     return;
   }
 
@@ -1244,7 +1301,52 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocket.Server({ server });
 
+function getOnlineUsersList() {
+  const list = [];
+  for (const client of wss.clients) {
+    if (client.readyState !== WebSocket.OPEN || !client._clientId) continue;
+    const pres = client._presence || { name: '', device: 'Perangkat' };
+    const r = client._room;
+    const pl = client._player;
+    const rawName = (pl && !pl.isBot && pl.name) ? pl.name : (pres.name || '');
+    const cleanName = String(rawName).trim().slice(0, 14);
+    const device = String(pres.device || 'Perangkat').trim().slice(0, 32) || 'Perangkat';
+    const hasName = cleanName.length > 0;
+    const label = hasName ? cleanName : device;
+    const status = r ? (r.phase === 'play' ? 'playing' : 'waiting') : 'lobby';
+    list.push({
+      id: client._clientId,
+      label,
+      hasName,
+      device,
+      status,
+      roomCode: r ? r.code : null
+    });
+  }
+  const rank = { lobby: 0, waiting: 1, playing: 2 };
+  list.sort((a, b) => (rank[a.status] - rank[b.status]) || a.label.localeCompare(b.label));
+  return list;
+}
+
+let _presenceTimer = null;
+function broadcastPresence() {
+  clearTimeout(_presenceTimer);
+  _presenceTimer = setTimeout(() => {
+    const payload = JSON.stringify({ t: 'online_users', list: getOnlineUsersList() });
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch {}
+      }
+    }
+  }, 80);
+}
+
 wss.on('connection', (ws) => {
+  ws._clientId = crypto.randomBytes(4).toString('hex');
+  ws._presence = { id: ws._clientId, name: '', device: 'Perangkat' };
+  try {
+    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, list: getOnlineUsersList() }));
+  } catch {}
   ws.missedPings = 0;
   ws.on('pong', () => { ws.missedPings = 0; });
   ws.on('error', (err) => {
@@ -1260,6 +1362,7 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => {
     detachSocketFromRoom(ws);
+    broadcastPresence();
   });
 });
 
