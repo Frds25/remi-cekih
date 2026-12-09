@@ -280,6 +280,13 @@ function scheduleBotCekihWinIfAny(room, discardedCard, byIdx) {
 
 function performDiscard(room, pIdx, cardId) {
   const p = room.players[pIdx];
+  if (!p || p.hand.length <= 1) {
+    if (p) {
+      room.log = `${p.name} tetap memegang 1 kartu terakhir di tangan.`;
+      advanceTurn(room);
+    }
+    return;
+  }
   const idx = p.hand.findIndex((c) => c.id === cardId);
   if (idx === -1) return;
   const [card] = p.hand.splice(idx, 1);
@@ -494,7 +501,19 @@ function scheduleBotIfNeeded(room) {
     }
 
     if (room.step === 'draw') {
-      const takePlan = game.findBotTake(cur.hand, room.discard, game.hasSeri(cur));
+      let takePlan = game.findBotTake(cur.hand, room.discard, game.hasSeri(cur));
+      if (takePlan) {
+        const usedSet = new Set(takePlan.usedHandIds);
+        const postHand = cur.hand.filter((c) => !usedSet.has(c.id)).concat(takePlan.res.leftoverAbove);
+        if (postHand.length < 2) {
+          // Hanya boleh ambil jika langsung bisa menutup (sisa 1+ kartu dengan 0 sisa selain tutupan)
+          const canCloseNow = postHand.length >= 1 && postHand.some((t) => {
+            const rem = postHand.filter((c) => c !== t);
+            return rem.length >= 3 && rem.length <= 7 && game.canFormAllMelds(rem, !(game.hasSeri(cur) || takePlan.isSeri));
+          });
+          if (!canCloseNow) takePlan = null;
+        }
+      }
       if (takePlan) {
         const preview = room.discard.slice(room.discard.length - takePlan.depth);
         const target = preview[0];
@@ -533,7 +552,7 @@ function scheduleBotIfNeeded(room) {
         laidDown = false;
         const melds = game.findBestMelds(cur.hand);
         const valid = melds.find((m) => m.isSeri || game.hasSeri(cur));
-        if (valid && cur.hand.length - valid.cards.length >= 1) {
+        if (valid && cur.hand.length - valid.cards.length >= 2) {
           const usedIds = new Set(valid.cards.map((c) => c.id));
           cur.hand = cur.hand.filter((c) => !usedIds.has(c.id));
           cur.melds.push(valid.cards);
@@ -542,7 +561,7 @@ function scheduleBotIfNeeded(room) {
       }
 
       for (let i = cur.hand.length - 1; i >= 0; i--) {
-        if (cur.hand.length <= 1) break;
+        if (cur.hand.length <= 2) break;
         const card = cur.hand[i];
         if (card.rank === 0) continue; // Bot tidak boleh menyambung Joker ke kombinasi meja
         let extended = false;
@@ -935,20 +954,13 @@ function handleMessage(ws, raw) {
       return err(p, 'Kartu buangan tersebut tidak membentuk kombinasi sah (Seri/Tris) dengan kartu yang kamu pilih.');
     }
 
-    room.discard.splice(room.discard.length - depth);
     const usedHandSet = new Set(reqIds);
-    p.hand = p.hand.filter((c) => !usedHandSet.has(c.id));
-    p.hand.push(...resolved.leftoverAbove);
-    p.melds.push(resolved.meld);
-    p.took = true;
-    room.lastDiscard = null;
-
-    // Jika pemain memilih langsung tutup dari ambil buangan (mis. ambil J + sisa 1 kartu K sebagai Kartu Tutupan)
-    if (m.closeAfter && p.hand.length >= 1 && p.hand.length <= 8) {
-      const needSeri = game.needSeriToClose(p);
-      let bestClose = null;
-      for (const t of p.hand) {
-        const rem = p.hand.filter((c) => c !== t);
+    const postTakeHand = p.hand.filter((c) => !usedHandSet.has(c.id)).concat(resolved.leftoverAbove);
+    let bestClose = null;
+    if (m.closeAfter && postTakeHand.length >= 1 && postTakeHand.length <= 8) {
+      const needSeri = !(game.hasSeri(p) || resolved.isSeri);
+      for (const t of postTakeHand) {
+        const rem = postTakeHand.filter((c) => c !== t);
         let ms = null;
         if (rem.length === 0) {
           if (!needSeri) ms = [];
@@ -960,11 +972,21 @@ function handleMessage(ws, raw) {
           bestClose = { tutupan: t, melds: ms };
         }
       }
-      if (bestClose) {
-        for (const rm of bestClose.melds) p.melds.push(rm);
-        p.hand = [];
-        return finishRound(room, pIdx, 'biasa', bestClose.tutupan, null);
-      }
+    }
+    if (!bestClose && postTakeHand.length < 2) {
+      return err(p, 'Sisakan minimal 2 kartu di tangan setelah mengambil buangan (1 untuk dibuang, 1 tetap di tangan), kecuali langsung Tutup.');
+    }
+
+    room.discard.splice(room.discard.length - depth);
+    p.hand = postTakeHand;
+    p.melds.push(resolved.meld);
+    p.took = true;
+    room.lastDiscard = null;
+
+    if (bestClose) {
+      for (const rm of bestClose.melds) p.melds.push(rm);
+      p.hand = [];
+      return finishRound(room, pIdx, 'biasa', bestClose.tutupan, null);
     }
 
     room.lock = true;
@@ -992,8 +1014,11 @@ function handleMessage(ws, raw) {
     if (!game.isSeriMeld(cards) && !game.hasSeri(p)) {
       return err(p, 'Kamu harus menurunkan minimal 1 Seri terlebih dahulu sebelum menurunkan Tris.');
     }
-    if (room.step === 'act' && p.hand.length - cards.length < 1) {
-      return err(p, 'Sisakan minimal 1 kartu untuk ditutup atau dibuang.');
+    if (room.step === 'draw' && p.hand.length - cards.length < 1) {
+      return err(p, 'Sisakan minimal 1 kartu di tangan.');
+    }
+    if (room.step === 'act' && p.hand.length - cards.length < 2) {
+      return err(p, 'Sisakan minimal 2 kartu di tangan (1 untuk dibuang, 1 tetap di tangan).');
     }
 
     const usedSet = new Set(reqIds);
@@ -1023,7 +1048,7 @@ function handleMessage(ws, raw) {
     }
     const candidate = [...owner.melds[meldIdx], card];
     if (!game.isMeld(candidate)) return err(p, 'Kartu tersebut tidak bisa disambungkan ke kombinasi itu.');
-    if (p.hand.length <= 1) return err(p, 'Sisakan minimal 1 kartu untuk ditutup atau dibuang.');
+    if (p.hand.length <= 2) return err(p, 'Sisakan minimal 2 kartu di tangan (1 untuk dibuang, 1 tetap di tangan).');
 
     p.hand = p.hand.filter((c) => c.id !== m.id);
     owner.melds[meldIdx].push(card);
@@ -1035,6 +1060,7 @@ function handleMessage(ws, raw) {
 
   if (m.t === 'discard') {
     if (room.step !== 'act') return err(p, 'Tarik kartu dulu sebelum membuang.');
+    if (p.hand.length <= 1) return err(p, 'Tidak dapat membuang kartu terakhir; minimal 1 kartu harus tetap di tangan.');
     if (typeof m.id !== 'string' || !m.id) return err(p, 'Pilih 1 kartu untuk dibuang.');
     const card = p.hand.find((c) => c.id === m.id);
     if (!card) return err(p, 'Kartu tidak ditemukan.');
