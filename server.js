@@ -214,6 +214,7 @@ function buildPublicPlayersView(room, revealAll) {
       rtcEpoch: pl.rtcEpoch || 1,
       ready: !!pl.ready,
       isBot: pl.isBot,
+      isHost: !!(pl.token && pl.token === room.hostToken),
       openHand: revealAll ? pl.hand : null,
       stats: lbEntry ? {
         roundsPlayed: lbEntry.roundsPlayed || lbEntry.wins || 0,
@@ -1239,17 +1240,37 @@ function handleMessage(ws, raw) {
 
   if (m.t === 'fill') {
     if (room.phase !== 'lobby') return;
-    p.ready = true;
+    if (!p.token || p.token !== room.hostToken) {
+      return err(p, 'Hanya Room Master yang dapat mengisi kursi dengan Bot.');
+    }
+    if (room.players.length >= 4) return;
     while (room.players.length < 4) {
-      room.players.push(createPlayer(null, `Bot ${room.players.length}`, true));
+      let botNum = room.players.length;
+      while (room.players.some((pl) => pl.name === `Bot ${botNum}`)) botNum++;
+      room.players.push(createPlayer(null, `Bot ${botNum}`, true));
     }
-    if (room.players.every((pl) => pl.ready)) {
-      startRound(room, 0);
-    } else {
-      const readyCount = room.players.filter((pl) => pl.ready).length;
-      room.log = `Kursi kosong diisi Bot (${readyCount}/4 siap). Menunggu pemain lain klik SIAP.`;
-      broadcast(room);
+    const readyCount = room.players.filter((pl) => pl.ready).length;
+    room.log = `Kursi kosong diisi Bot oleh Room Master (${readyCount}/4 siap). Klik Konfirmasi Siap untuk mulai.`;
+    broadcast(room);
+    broadcastPresence();
+    return;
+  }
+
+  if (m.t === 'kick_bot') {
+    if (room.phase !== 'lobby') return;
+    if (!p.token || p.token !== room.hostToken) {
+      return err(p, 'Hanya Room Master yang dapat mengeluarkan Bot.');
     }
+    const seatIdx = Number(m.seat);
+    if (!Number.isInteger(seatIdx) || seatIdx < 0 || seatIdx >= room.players.length) return;
+    const target = room.players[seatIdx];
+    if (!target || !target.isBot) {
+      return err(p, 'Hanya kursi Bot yang dapat dikeluarkan.');
+    }
+    room.players.splice(seatIdx, 1);
+    room.log = `${target.name} dikeluarkan dari meja oleh Room Master.`;
+    broadcast(room);
+    broadcastPresence();
     return;
   }
 
