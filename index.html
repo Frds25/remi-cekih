@@ -1324,8 +1324,8 @@ const INFO_ITEMS = [
   { tag:'aturan', label:'Kartu Mati & Overtake Point (Target Skor Tamat)', detail:'Kartu kelebihan (> 7) didenda: 2–10 = -50, J/Q/K = -100, AS = -150, Joker = -250. Jika poin lawan yang positif tersalip pemenang ronde, poin lawan di-reset ke 0. Match berakhir saat ada pemain mencapai target ±350 / ±400 / ±450 poin.' }
 ];
 
-// ---------- Efek Suara Interaksi (Web Audio API) ----------
-let audioCtx = null, suaraAktif = true;
+// ---------- Efek Suara Kartu Realistis (Web Audio API Noise + Felt Thud) ----------
+let audioCtx = null, noiseBuf = null, suaraAktif = true;
 function ensureAudio() {
   if (!suaraAktif) return null;
   if (!audioCtx) {
@@ -1335,76 +1335,100 @@ function ensureAudio() {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   return audioCtx;
 }
+function getNoiseBuffer(ctx) {
+  if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
+  const len = Math.floor(ctx.sampleRate * 0.6);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    last = (last + 0.04 * w) / 1.04;
+    data[i] = w * 0.72 + last * 0.9;
+  }
+  noiseBuf = buf;
+  return buf;
+}
+function playCardNoise(ctx, t, dur, fStart, fEnd, q, vol, type = 'bandpass', attack = 0.003) {
+  const src = ctx.createBufferSource();
+  src.buffer = getNoiseBuffer(ctx);
+  const flt = ctx.createBiquadFilter();
+  flt.type = type;
+  flt.frequency.setValueAtTime(fStart, t);
+  if (fEnd !== fStart) flt.frequency.exponentialRampToValueAtTime(Math.max(80, fEnd), t + dur);
+  flt.Q.setValueAtTime(q, t);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+  const offset = Math.random() * 0.25;
+  src.start(t, offset, dur + 0.01);
+}
+function playFeltThud(ctx, t, fStart, fEnd, dur, vol) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(fStart, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30, fEnd), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + dur + 0.01);
+}
 function bunyi(jenis) {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.connect(gain);
-  gain.connect(ctx.destination);
 
   if (jenis === 'klik') {
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    osc.start(now); osc.stop(now + 0.05);
+    // Sentuhan ujung kartu / tepuk ringan kertas
+    playCardNoise(ctx, now, 0.032, 3100, 1700, 2.2, 0.16, 'bandpass', 0.002);
+    playFeltThud(ctx, now, 175, 85, 0.025, 0.055);
   } else if (jenis === 'tarik') {
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.11);
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    osc.start(now); osc.stop(now + 0.12);
+    // Gesekan kartu ditarik dari tumpukan + jentikan halus
+    playCardNoise(ctx, now, 0.095, 1900, 3900, 1.5, 0.18, 'bandpass', 0.012);
+    playCardNoise(ctx, now + 0.068, 0.028, 3600, 2400, 2.4, 0.14, 'highpass', 0.002);
   } else if (jenis === 'buang') {
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(360, now);
-    osc.frequency.exponentialRampToValueAtTime(115, now + 0.13);
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.start(now); osc.stop(now + 0.14);
+    // Tepukan kartu mendarat di meja kain felt
+    playCardNoise(ctx, now, 0.055, 2200, 950, 1.6, 0.24, 'bandpass', 0.002);
+    playFeltThud(ctx, now, 148, 52, 0.075, 0.17);
   } else if (jenis === 'turun') {
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(440, now);
-    osc.frequency.setValueAtTime(587.33, now + 0.06);
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.start(now); osc.stop(now + 0.18);
-  } else if (jenis === 'tutup') {
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(freq, now + idx * 0.07);
-      g.gain.setValueAtTime(0.12, now + idx * 0.07);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.24);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.25);
+    // Kipas 3 kartu diletakkan beruntun di meja
+    [0, 0.05, 0.1].forEach((dt, idx) => {
+      const f = 1850 + idx * 280;
+      playCardNoise(ctx, now + dt, 0.05, f, f * 0.55, 1.7, 0.2, 'bandpass', 0.002);
+      playFeltThud(ctx, now + dt, 138 + idx * 12, 54, 0.065, 0.13);
     });
-  } else if (jenis === 'giliran') {
-    [587.33, 880].forEach((freq, idx) => {
+  } else if (jenis === 'tutup') {
+    // Sebaran kartu penuh + aksen hangat penutup ronde
+    [0, 0.045, 0.09, 0.135].forEach((dt, idx) => {
+      playCardNoise(ctx, now + dt, 0.055, 2000 + idx * 240, 1050, 1.6, 0.22, 'bandpass', 0.002);
+      playFeltThud(ctx, now + dt, 150, 56, 0.07, 0.15);
+    });
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(freq, now + idx * 0.08);
-      g.gain.setValueAtTime(0.07, now + idx * 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.16);
+      o.frequency.setValueAtTime(freq, now + 0.09 + idx * 0.045);
+      g.gain.setValueAtTime(0.0001, now + 0.09 + idx * 0.045);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.105 + idx * 0.045);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38 + idx * 0.045);
       o.connect(g); g.connect(ctx.destination);
-      o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 0.17);
+      o.start(now + 0.09 + idx * 0.045); o.stop(now + 0.4 + idx * 0.045);
+    });
+  } else if (jenis === 'giliran') {
+    // Ketukan kayu meja dua kali yang halus (tanda giliran)
+    [0, 0.095].forEach((dt, idx) => {
+      playFeltThud(ctx, now + dt, idx ? 420 : 340, idx ? 190 : 155, 0.055, 0.11);
+      playCardNoise(ctx, now + dt, 0.02, 2400, 1400, 3.0, 0.09, 'bandpass', 0.001);
     });
   } else if (jenis === 'cekih') {
-    [440, 554.37, 659.25].forEach((freq, idx) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(freq, now + idx * 0.05);
-      g.gain.setValueAtTime(0.1, now + idx * 0.05);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.2);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now + idx * 0.05); o.stop(now + idx * 0.05 + 0.21);
-    });
+    // Tepuk kartu tegas + ketukan kayu peringatan CEKIH
+    playCardNoise(ctx, now, 0.06, 2600, 1100, 1.6, 0.26, 'bandpass', 0.002);
+    playFeltThud(ctx, now, 165, 58, 0.09, 0.2);
+    playFeltThud(ctx, now + 0.08, 520, 260, 0.09, 0.1);
   }
 }
 
