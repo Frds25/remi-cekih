@@ -893,7 +893,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
     p.micOn = false;
     p.isBot = true;
     p.name = `Bot ${origName}`.slice(0, 12);
-    if (!room.players.some((pl) => !pl.isBot)) {
+    if (!room.players.some((pl) => pl && !pl.isBot)) {
       if (reason === 'leave') {
         clearRoomTimers(room);
         rooms.delete(room.code);
@@ -901,7 +901,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
         // Grace period 60 detik saat semua pemain manusia terputus agar masih bisa reconnect
         clearTimeout(room.emptyCleanupTimer);
         room.emptyCleanupTimer = setTimeout(() => {
-          if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+          if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
             clearRoomTimers(room);
             rooms.delete(room.code);
           }
@@ -1239,6 +1239,8 @@ function handleMessage(ws, raw) {
     }
     room.players[targetSeat] = p;
     room.players[pIdx] = target || null;
+    p.rtcEpoch = (p.rtcEpoch || 1) + 1;
+    if (target) target.rtcEpoch = (target.rtcEpoch || 1) + 1;
     room.log = target && target.isBot
       ? `${p.name} bertukar kursi dengan ${target.name} ke P${targetSeat + 1}.`
       : `${p.name} pindah ke kursi P${targetSeat + 1}.`;
@@ -1301,7 +1303,7 @@ function handleMessage(ws, raw) {
   if (m.t === 'rematch') {
     if (room.phase !== 'match_end') return;
     room.round = 0;
-    for (const pl of room.players) pl.score = 0;
+    for (const pl of room.players) if (pl) pl.score = 0;
     startRound(room, 0);
     return;
   }
