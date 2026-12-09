@@ -485,7 +485,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
         name: pl.name,
         prevScore: prevScores[idx],
         meldPts: evalRes.meldPts,
-        leftoverPenalty: evalRes.leftoverPenalty,
+        leftoverPenalty: evalRes.leftoverPenalty ?? evalRes.leftoverMinus ?? 0,
         deadPenalty: deadPen,
         tutupanBonus,
         tercekihPenalty,
@@ -502,7 +502,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     const newWinScore = room.players[winnerIdx].score;
     for (let i = 0; i < room.players.length; i++) {
       if (i === winnerIdx) continue;
-      if (prevScores[i] > 0 && prevScores[i] >= prevWinScore && room.players[i].score < newWinScore) {
+      if (prevScores[i] > 0 && prevScores[i] >= prevWinScore && room.players[i].score > 0 && room.players[i].score < newWinScore) {
         room.players[i].score = 0;
         breakdown[i].newScore = 0;
         breakdown[i].overtaken = true;
