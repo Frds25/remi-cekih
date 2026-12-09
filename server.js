@@ -1111,6 +1111,24 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(data);
     });
+  } else if (reqPath === '/manifest.json') {
+    fs.readFile(path.join(__dirname, 'manifest.json'), (errRead, data) => {
+      if (errRead) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+  } else if (reqPath === '/sw.js') {
+    fs.readFile(path.join(__dirname, 'sw.js'), (errRead, data) => {
+      if (errRead) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+  } else if (reqPath === '/icon-192.png' || reqPath === '/icon-512.png') {
+    fs.readFile(path.join(__dirname, reqPath.slice(1)), (errRead, data) => {
+      if (errRead) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      res.end(data);
+    });
   } else if (reqPath === '/api/leaderboard') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ list: getTopLeaderboard(10) }));
