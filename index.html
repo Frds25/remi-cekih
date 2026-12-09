@@ -369,6 +369,7 @@
   #pusat::-webkit-scrollbar-track { background: transparent; }
   #pusat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; }
   #felt.dalam-lobby #tangan, #felt.dalam-lobby #melds { display: none; }
+  #felt.dalam-lobby #pusat { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 6px 2px; overflow-y: auto; overflow-x: hidden; }
   #felt.dalam-lobby #saya { padding: 6px 12px; }
   .deckrow { order: 2; align-self: flex-end; display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; max-width: 100%; flex: 0 0 auto; margin-top: 2px; }
   .ular-wrap { order: 1; }
@@ -428,12 +429,12 @@
 
   /* Waiting Room Placard (Redesigned) */
   .lobby-placard {
-    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
-    padding: clamp(14px, 2vh, 20px) clamp(16px, 2.2vw, 24px); border-radius: 14px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 9px; flex-shrink: 0;
+    padding: clamp(10px, 1.6vh, 16px) clamp(12px, 2vw, 20px); border-radius: 14px;
     background: rgba(22, 27, 34, 0.94); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.14);
     box-shadow: 0 16px 40px rgba(0,0,0,0.52);
-    width: min(560px, 96%); max-width: 100%; margin: auto; text-align: left;
+    width: min(560px, 100%); max-width: 100%; margin: auto; text-align: left;
   }
   .placard-top {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -2473,7 +2474,8 @@ const rtcPeers = new Map(); // peerIdx -> { pc, makingOffer, ignoreOffer, audioE
 const mutedPeers = new Set();
 const speakingPeers = new Set();
 let localMicStream = null, localMicAnalyser = null, localMicSource = null, voiceMeterTimer = null;
-let micActive = false;
+let micActive = false, _lastMyRtcId = null;
+const _peerFirstSeenAt = {};
 
 function getMyRtcId() {
   if (S.isSpectator) return myClientId ? `s_${myClientId}` : null;
@@ -2633,6 +2635,9 @@ async function runRtcNegotiation(peerKey, entry) {
     console.warn('RTC negotiation error:', e);
   } finally {
     entry.makingOffer = false;
+    if (entry.pendingNegotiation && pc.signalingState === 'stable' && rtcPeers.get(peerKey) === entry) {
+      queueMicrotask(() => runRtcNegotiation(peerKey, entry));
+    }
   }
 }
 
@@ -2655,6 +2660,12 @@ function attachLocalTracksToPeer(entry) {
 
 function syncRtcPeers() {
   if (!S.players || !S.players.length) return;
+  const curMyKey = getMyRtcId();
+  if (_lastMyRtcId && curMyKey && curMyKey !== _lastMyRtcId) {
+    for (const key of [...rtcPeers.keys()]) destroyRtcPeer(key);
+  }
+  _lastMyRtcId = curMyKey;
+
   const activeTargets = getAllHumanRtcTargets();
   const targetMap = new Map(activeTargets.map(t => [t.key, t]));
   for (const [key, entry] of [...rtcPeers.entries()]) {
@@ -2675,8 +2686,13 @@ function syncRtcPeers() {
   const now = Date.now();
   if (!window._lastNeedOfferAt) window._lastNeedOfferAt = {};
   activeTargets.forEach((t) => {
-    if (!t.micOn) return;
+    if (!t.micOn) {
+      delete _peerFirstSeenAt[t.key];
+      return;
+    }
+    if (!_peerFirstSeenAt[t.key]) _peerFirstSeenAt[t.key] = now;
     const entry = rtcPeers.get(t.key);
+    if (!entry && now - _peerFirstSeenAt[t.key] < 1500) return;
     if (entry && now - entry.createdAt < 4000) return;
     const hasAudio = !!(entry && entry.audioEl && entry.audioEl.srcObject && entry.audioEl.srcObject.getAudioTracks().some(tr => tr.readyState === 'live'));
     const needFresh = !entry || !hasAudio || entry.pc.connectionState === 'disconnected';
@@ -2737,7 +2753,9 @@ function getOrCreatePeer(peerKey, rtcEpoch = 1) {
     const stream = (streams && streams[0]) ? streams[0] : (track ? new MediaStream([track]) : null);
     if (stream) {
       entry.audioEl.srcObject = stream;
+      entry.audioEl.volume = 1.0;
       entry.audioEl.muted = mutedPeers.has(peerKey);
+      entry.audioEl.oncanplay = () => { resumeAllRtcAudio(); };
       entry.audioEl.play().catch(() => {
         if (!window._audioUnlockPrompted) {
           window._audioUnlockPrompted = true;
@@ -2825,6 +2843,7 @@ async function handleRtcSignal(fromKey, data) {
         }
       }
       if (data.description.type === 'offer') {
+        attachLocalTracksToPeer(entry);
         await pc.setLocalDescription();
         kirim({ t: 'rtc_signal', target: key, data: { description: pc.localDescription } });
       }
@@ -2862,9 +2881,13 @@ async function toggleMic() {
         if (localMicStream) {
           try { localMicStream.getTracks().forEach(t => t.stop()); } catch {}
         }
-        localMicStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
+        try {
+          localMicStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        } catch {
+          localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
         const resLocal = attachAnalyserToStream(localMicStream);
         if (resLocal) { localMicSource = resLocal.source; localMicAnalyser = resLocal.analyser; }
       } else {
@@ -3392,7 +3415,7 @@ function sambungWS(onOpenFn) {
       const wasPlay = S.phase === 'play';
       const wasMyTurn = wasPlay && S.turn === S.me;
 
-      const oldMeldsCount = (S.players || []).map((p) => (p.melds || []).reduce((a, g) => a + g.length, 0));
+      const oldMeldsCount = (S.players || []).map((p) => ((p && p.melds) || []).reduce((a, g) => a + g.length, 0));
       const oldSeatPts = [0, 1, 2, 3].map((i) => pusatRect(getSeatEl(i), cw, ch));
       const oldDeckPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
       const oldDiscardCardPts = oldDiscard.map((c) => {
@@ -3471,7 +3494,7 @@ function sambungWS(onOpenFn) {
         });
       }
 
-      const newMeldsCount = (S.players || []).map((p) => (p.melds || []).reduce((a, g) => a + g.length, 0));
+      const newMeldsCount = (S.players || []).map((p) => ((p && p.melds) || []).reduce((a, g) => a + g.length, 0));
 
       requestAnimationFrame(() => {
         if (roundChanged) {
@@ -3554,7 +3577,7 @@ function sambungWS(onOpenFn) {
           } else {
             const melderIdx = newMeldsCount.findIndex((cnt, idx) => cnt > (oldMeldsCount[idx] || 0));
             if (melderIdx !== -1) {
-              const melds = S.players[melderIdx].melds || [];
+              const melds = (S.players[melderIdx] && S.players[melderIdx].melds) || [];
               const lastGrup = melds[melds.length - 1] || [];
               const seatSel = melderIdx === S.me ? '#melds .grup:last-child' : `#seat${(melderIdx - S.me + 4) % 4} .grup:last-child`;
               const targetGrupEl = document.querySelector(seatSel);
@@ -4237,7 +4260,7 @@ function render() {
       specBar.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:rgba(17,21,26,0.9);border:1px solid rgba(255,255,255,0.12);font-size:.8rem;';
       $('saya').appendChild(specBar);
     }
-    const hasBotSeat = P.some(pl => pl.isBot);
+    const hasBotSeat = P.some(pl => pl && pl.isBot);
     const queued = !!S.myTakeoverQueued;
     const takeBtnLabel = S.phase === 'play'
       ? (queued ? '⏳ Antre Ganti Bot (Batal)' : '🤖 Ganti Bot (Akhir Ronde)')
