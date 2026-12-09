@@ -130,6 +130,10 @@ function clearRoomTimers(room) {
   clearTimeout(room.botTimer);
   clearTimeout(room.botCekihTimer);
   clearTimeout(room.nextRoundTimer);
+  clearTimeout(room.emptyCleanupTimer);
+  if (Array.isArray(room.players)) {
+    room.players.forEach((pl) => clearTimeout(pl.lobbyDisconnectTimer));
+  }
 }
 
 function broadcast(room) {
@@ -603,19 +607,56 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
 
   const origName = p.originalName || p.name;
   if (room.phase === 'lobby') {
-    room.players.splice(idx, 1);
-    if (!room.players.some((pl) => !pl.isBot)) {
-      clearRoomTimers(room);
-      rooms.delete(room.code);
-    } else {
-      if (p.token && p.token === room.hostToken) {
-        const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
-        room.hostToken = nextHuman ? nextHuman.token : null;
+    if (reason === 'leave') {
+      clearTimeout(p.lobbyDisconnectTimer);
+      room.players.splice(idx, 1);
+      if (!room.players.some((pl) => !pl.isBot)) {
+        clearRoomTimers(room);
+        rooms.delete(room.code);
+      } else {
+        if (p.token && p.token === room.hostToken) {
+          const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
+          room.hostToken = nextHuman ? nextHuman.token : null;
+        }
+        const msg = `${origName} keluar dari meja.`;
+        room.log = msg;
+        broadcast(room);
+        broadcastNotice(room, msg);
       }
-      const msg = `${origName} keluar dari meja.`;
-      room.log = msg;
+    } else {
+      // Grace period 45 detik di lobby agar player yang putus sebentar bisa rejoin
+      p.ws = null;
+      p.micOn = false;
+      p.disconnected = true;
+      clearTimeout(p.lobbyDisconnectTimer);
+      p.lobbyDisconnectTimer = setTimeout(() => {
+        const curIdx = room.players.indexOf(p);
+        if (curIdx !== -1 && !p.ws) {
+          room.players.splice(curIdx, 1);
+          if (!room.players.some((pl) => !pl.isBot)) {
+            clearRoomTimers(room);
+            rooms.delete(room.code);
+          } else {
+            if (p.token && p.token === room.hostToken) {
+              const nextHuman = room.players.find((pl) => !pl.isBot && pl.token);
+              room.hostToken = nextHuman ? nextHuman.token : null;
+            }
+            const msg = `${origName} terputus terlalu lama dan keluar dari meja.`;
+            room.log = msg;
+            broadcast(room);
+          }
+        }
+      }, 45000);
+      if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+        clearTimeout(room.emptyCleanupTimer);
+        room.emptyCleanupTimer = setTimeout(() => {
+          if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+            clearRoomTimers(room);
+            rooms.delete(room.code);
+          }
+        }, 45000);
+      }
       broadcast(room);
-      broadcastNotice(room, msg);
     }
   } else {
     p.ws = null;
@@ -623,8 +664,19 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
     p.isBot = true;
     p.name = `Bot ${origName}`.slice(0, 12);
     if (!room.players.some((pl) => !pl.isBot)) {
-      clearRoomTimers(room);
-      rooms.delete(room.code);
+      if (reason === 'leave') {
+        clearRoomTimers(room);
+        rooms.delete(room.code);
+      } else {
+        // Grace period 60 detik saat semua pemain manusia terputus agar masih bisa reconnect
+        clearTimeout(room.emptyCleanupTimer);
+        room.emptyCleanupTimer = setTimeout(() => {
+          if (!room.players.some((pl) => !pl.isBot && pl.ws)) {
+            clearRoomTimers(room);
+            rooms.delete(room.code);
+          }
+        }, 60000);
+      }
     } else {
       const msg = reason === 'leave'
         ? `${origName} keluar dari meja — digantikan oleh ${p.name}.`
@@ -704,11 +756,15 @@ function handleMessage(ws, raw) {
     if (target.ws && target.ws !== ws && target.ws.readyState === WebSocket.OPEN) {
       try { target.ws.close(); } catch {}
     }
+    clearTimeout(room.emptyCleanupTimer);
+    clearTimeout(target.lobbyDisconnectTimer);
     target.ws = ws;
     target.isBot = false;
+    target.disconnected = false;
     target.name = target.originalName;
     ws._room = room;
     ws._player = target;
+    try { ws.send(JSON.stringify({ t: 'session', token: target.token, room: room.code })); } catch {}
     room.log = `${target.name} kembali terhubung ke meja.`;
     broadcast(room);
     broadcastNotice(room, room.log);
