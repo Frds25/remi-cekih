@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#11151a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -46,8 +46,19 @@
     font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     touch-action: manipulation;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
   }
+  input, textarea {
+    user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
+  }
+  img, a, button { -webkit-user-drag: none; user-drag: none; }
   button { font: inherit; cursor: pointer; touch-action: manipulation; }
   button:focus-visible, input:focus-visible, select:focus-visible, [role="listbox"]:focus-visible, [role="button"]:focus-visible {
     outline: 2px solid var(--accent-bright);
@@ -1494,6 +1505,26 @@
 </div>
 
 <script>
+// ---------- Mode Aplikasi: nonaktifkan interaksi browser (klik kanan, salin UI, drag, inspect) ----------
+(function initAppModeLock() {
+  const isEditable = (el) => !!(el && el.closest && el.closest('input, textarea'));
+  document.addEventListener('contextmenu', (e) => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener('selectstart', (e) => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener('copy', (e) => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener('cut', (e) => { if (!isEditable(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', (e) => { e.preventDefault(); });
+  document.addEventListener('keydown', (e) => {
+    const k = String(e.key || '').toUpperCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (
+      k === 'F12' ||
+      (mod && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) ||
+      (mod && (k === 'U' || k === 'S' || k === 'P'))
+    ) {
+      e.preventDefault();
+    }
+  });
+})();
 const SIM = { S:'♠', H:'♥', D:'♦', C:'♣' }, PAL = ['#d9a441', '#6fc3b2', '#e58a8a', '#a99be6'], TURN_MS = 30000;
 const LBL = (r) => r===0?'JK':r===14?'A':r===13?'K':r===12?'Q':r===11?'J':String(r);
 const NAMA_SUIT = { S:'Sekop', H:'Hati', D:'Wajik', C:'Keriting' };
