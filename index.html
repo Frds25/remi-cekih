@@ -4146,7 +4146,7 @@ function render() {
       }
     }
 
-    $('petunjuk').textContent = (S.lock ? 'Penalti: belum bisa CEKIH/menutup di giliran ini.'
+    $('petunjuk').textContent = (S.lock ? 'Setelah ambil buangan: buang 1 kartu (atau nyatakan CEKIH jika memenuhi syarat).'
       : (sp.tersusun ? `Tersusun ${sp.tersusun}/8 kartu.${sp.toom ? ' Siap TUTUP!' : ''}${sp.cekih ? ' Klik kartu bertanda CEKIH lalu tekan CEKIH!' : ''}` : '')) + purpleHint + cekihSyncHint + estStr;
   }
 }
