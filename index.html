@@ -2392,8 +2392,11 @@ function keluarKeLobi() {
   sessionInfo = null;
   clearTimeout(reconnectTimer); reconnectAttempts = 0;
   try { sessionStorage.removeItem('remi_session'); localStorage.removeItem('remi_session'); } catch {}
-  if (ws) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
     try { kirim({ t: 'leave' }); } catch {}
+    manualLeave = false;
+    sendPresenceHello();
+  } else if (ws) {
     try { ws.close(); } catch {}
     ws = null;
   }
@@ -2407,6 +2410,7 @@ function keluarKeLobi() {
   $('bKeluar').style.display = 'none';
   $('masuk').style.display = 'flex';
   render();
+  connectLobbyPresence();
 }
 
 
@@ -2520,11 +2524,11 @@ function renderOnlineLists() {
     }
     return `<div class="online-list">${others.map((u) => {
       const dotCls = u.status === 'playing' ? 'playing' : (u.status === 'waiting' ? 'waiting' : '');
-      const stTxt = u.status === 'playing' ? 'Sedang Main' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobi');
+      const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobby');
       const sub = u.hasName ? `${u.device} • ${stTxt}` : `Belum isi nama • ${stTxt}`;
       const sameRoom = S.code && u.roomCode === S.code;
       const canInv = !sameRoom && u.status !== 'playing';
-      const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'Main' : 'Undang');
+      const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'In Game' : 'Undang');
       return `<div class="online-item">
         <div class="online-info">
           <span class="online-dot ${dotCls}"></span>
