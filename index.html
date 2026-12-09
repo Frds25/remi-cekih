@@ -1089,6 +1089,35 @@
     .standing-prog { display: none; }
   }
 
+
+  /* Pemain Online & Direct Invite */
+  .online-list { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; scrollbar-width: thin; }
+  .online-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+    border: 1px solid var(--border); font-size: .78rem;
+  }
+  .online-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .online-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.22); }
+  .online-dot.waiting { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,.22); }
+  .online-dot.playing { background: #64748b; box-shadow: none; }
+  .online-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .online-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .online-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-invite {
+    flex: none; padding: 4px 10px; border-radius: 6px; font-size: .72rem; font-weight: 600;
+    background: var(--accent); color: #fff; border: none; cursor: pointer;
+  }
+  .btn-invite:hover { filter: brightness(1.08); }
+  .btn-invite:disabled { opacity: .45; cursor: not-allowed; }
+  .placard-online {
+    width: 100%; max-width: 390px; margin-top: 6px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,.08);
+    display: flex; flex-direction: column; gap: 6px; text-align: left;
+  }
+  .placard-online-head { display: flex; align-items: center; justify-content: space-between; font-size: .72rem; color: var(--muted); font-weight: 600; }
+  .placard-online .online-list { max-height: 120px; }
+  .placard-online .online-item { padding: 5px 8px; font-size: .74rem; }
 </style>
 </head>
 <body>
@@ -1181,6 +1210,7 @@
 </div>
 
 <div id="topModal" class="modal-backdrop" style="z-index:156" role="dialog" aria-modal="true" aria-label="Top Pemain Non-Bot"></div>
+<div id="inviteModal" class="modal-backdrop" style="z-index:160" role="dialog" aria-modal="true" aria-label="Undangan Meja"></div>
 
 <div id="masuk">
   <nav class="lobby-nav">
@@ -1249,6 +1279,16 @@
     </form>
 
     <aside class="lobby-side">
+      <div class="side-card">
+        <div class="side-card-head">
+          <h3>Pemain Online</h3>
+          <span class="side-card-sub" id="onlineCountBadge">Memeriksa...</span>
+        </div>
+        <div id="lobbyOnlineBox">
+          <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
+        </div>
+      </div>
+
       <div class="side-card">
         <div class="side-card-head">
           <h3>Top Pemain</h3>
@@ -2431,9 +2471,144 @@ function attemptReconnect() {
   }, wait);
 }
 
+let myClientId = null, onlineUsers = [], pendingInviteTargetId = null, _presenceReconnectTimer = null;
+
+function detectDeviceLabel() {
+  const ua = navigator.userAgent || '';
+  const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/iPhone/i.test(ua)) return 'iPhone (iOS)';
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad (iPadOS)';
+  if (/Android/i.test(ua)) {
+    if (/Samsung|SM-[A-Z0-9]+/i.test(ua)) return 'HP Samsung (Android)';
+    if (/Redmi|Mi |POCO|Xiaomi/i.test(ua)) return 'HP Xiaomi/Redmi';
+    if (/OPPO|CPH\d+/i.test(ua)) return 'HP OPPO';
+    if (/vivo|V\d{4}/i.test(ua)) return 'HP Vivo';
+    if (/Realme|RMX\d+/i.test(ua)) return 'HP Realme';
+    if (/Infinix/i.test(ua)) return 'HP Infinix';
+    return 'HP Android';
+  }
+  const br = /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome' : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//i.test(ua) ? 'Safari' : 'Browser';
+  if (/Win/i.test(plat) || /Windows/i.test(ua)) return `Windows (${br})`;
+  if (/Mac/i.test(plat) || /Macintosh/i.test(ua)) return `macOS (${br})`;
+  if (/Linux/i.test(plat) || /Linux/i.test(ua)) return `Linux (${br})`;
+  return `Perangkat (${br})`;
+}
+
+function sendPresenceHello() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const namaVal = ($('nama')?.value || '').trim();
+  kirim({ t: 'presence_hello', name: namaVal, device: detectDeviceLabel() });
+}
+
+function connectLobbyPresence() {
+  clearTimeout(_presenceReconnectTimer);
+  if (sessionInfo || S.players.length) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  sambungWS();
+}
+
+function renderOnlineLists() {
+  const others = (onlineUsers || []).filter((u) => u.id !== myClientId);
+  const myName = ($('nama')?.value || '').trim();
+  const myVisible = myName || detectDeviceLabel();
+  const badge = $('onlineCountBadge');
+  if (badge) badge.textContent = `${onlineUsers.length} aktif • Kamu: ${myVisible}`;
+
+  const renderRows = (emptyMsg) => {
+    if (!others.length) {
+      return `<p class="kecil" style="padding:8px 2px;text-align:center;color:var(--muted)">${emptyMsg}</p>`;
+    }
+    return `<div class="online-list">${others.map((u) => {
+      const dotCls = u.status === 'playing' ? 'playing' : (u.status === 'waiting' ? 'waiting' : '');
+      const stTxt = u.status === 'playing' ? 'Sedang Main' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobi');
+      const sub = u.hasName ? `${u.device} • ${stTxt}` : `Belum isi nama • ${stTxt}`;
+      const sameRoom = S.code && u.roomCode === S.code;
+      const canInv = !sameRoom && u.status !== 'playing';
+      const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'Main' : 'Undang');
+      return `<div class="online-item">
+        <div class="online-info">
+          <span class="online-dot ${dotCls}"></span>
+          <div class="online-meta">
+            <span class="online-name">${esc(u.label)}</span>
+            <span class="online-sub">${esc(sub)}</span>
+          </div>
+        </div>
+        <button type="button" class="btn-invite" data-invite-id="${esc(u.id)}" ${canInv ? '' : 'disabled'}>${btnTxt}</button>
+      </div>`;
+    }).join('')}</div>`;
+  };
+
+  const lobbyBox = $('lobbyOnlineBox');
+  if (lobbyBox) {
+    lobbyBox.innerHTML = renderRows('Belum ada pemain lain yang online saat ini.');
+  }
+  const placardBox = $('placardOnlineList');
+  if (placardBox) {
+    placardBox.innerHTML = renderRows('Belum ada pemain lain yang online di lobi.');
+  }
+}
+
+function showIncomingInvite(inv) {
+  const modal = $('inviteModal');
+  if (!modal || !inv || !inv.roomCode) return;
+  bunyi('giliran');
+  const fromTxt = esc(inv.fromName || inv.fromDevice || 'Pemain');
+  modal.innerHTML = `<div class="modal-panel">
+    <div class="ambil-head">
+      <b>Undangan Bermain Masuk</b>
+      <button type="button" class="pop-tutup" id="bTutupInvite" aria-label="Tutup">✕</button>
+    </div>
+    <p style="font-size:.9rem;line-height:1.45;margin:4px 0 8px">
+      <b>${fromTxt}</b> mengundangmu bergabung ke Meja <b>#${esc(inv.roomCode)}</b>
+      <span class="kecil" style="display:block;color:var(--muted);margin-top:4px">Target ${inv.targetScore || 400} poin • Timer ${inv.turnSec || 30} dtk</span>
+    </p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn-mini" id="bTolakInvite" style="padding:8px 14px">Tolak</button>
+      <button type="button" class="btn utama" id="bTerimaInvite" style="padding:8px 16px">Terima &amp; Gabung</button>
+    </div>
+  </div>`;
+  modal.classList.add('buka');
+  const closeInv = () => { modal.classList.remove('buka'); modal.innerHTML = ''; };
+  $('bTutupInvite').onclick = () => { bunyi('klik'); closeInv(); };
+  $('bTolakInvite').onclick = () => { bunyi('klik'); closeInv(); };
+  $('bTerimaInvite').onclick = () => {
+    bunyi('klik');
+    closeInv();
+    if (!$('nama').value.trim()) {
+      $('nama').value = detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
+    }
+    $('kode').value = inv.roomCode;
+    gabung(false);
+  };
+}
+
+function inviteOnlinePlayer(targetId) {
+  if (!targetId) return;
+  bunyi('klik');
+  if (S.players.length > 0 && S.phase === 'lobby') {
+    kirim({ t: 'invite_player', targetId });
+    return;
+  }
+  pendingInviteTargetId = targetId;
+  if (!$('kode').value.trim()) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    $('kode').value = code;
+  }
+  gabung(false);
+}
+
 function sambungWS(onOpenFn) {
   if (ws) {
-    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
+    if (ws.readyState === WebSocket.OPEN) {
+      if (typeof onOpenFn === 'function') onOpenFn();
+      return;
+    }
+    if (ws.readyState === WebSocket.CONNECTING) {
+      if (typeof onOpenFn === 'function') ws.addEventListener('open', onOpenFn, { once: true });
+      return;
+    }
     try { ws.close(); } catch {}
     ws = null;
   }
@@ -2447,12 +2622,27 @@ function sambungWS(onOpenFn) {
         try { ws.send('{"t":"ping"}'); } catch {}
       }
     }, 15000);
+    sendPresenceHello();
     if (typeof onOpenFn === 'function') onOpenFn();
   };
   ws.onerror = () => {};
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'pong') return;
+    if (m.t === 'presence_ack') {
+      myClientId = m.id;
+      if (Array.isArray(m.list)) { onlineUsers = m.list; renderOnlineLists(); }
+      return;
+    }
+    if (m.t === 'online_users') {
+      onlineUsers = Array.isArray(m.list) ? m.list : [];
+      renderOnlineLists();
+      return;
+    }
+    if (m.t === 'invite_received') {
+      showIncomingInvite(m);
+      return;
+    }
     if (m.t === 'rtc_signal') {
       handleRtcSignal(m.from, m.data);
       return;
@@ -2482,14 +2672,18 @@ function sambungWS(onOpenFn) {
       if (!S.players.length) {
         clearTimeout(reconnectTimer);
         sessionInfo = null;
+        pendingInviteTargetId = null;
         try { sessionStorage.removeItem('remi_session'); localStorage.removeItem('remi_session'); } catch {}
-        try { if (ws) ws.close(); } catch {}
-        ws = null;
       }
       return;
     }
     if (m.t === 'state') {
       reconnectAttempts = 0; autoRejoiningOnBoot = false;
+      if (pendingInviteTargetId && m.state && m.state.phase === 'lobby') {
+        const tid = pendingInviteTargetId;
+        pendingInviteTargetId = null;
+        kirim({ t: 'invite_player', targetId: tid });
+      }
       const { cw, ch } = getCardMetrics();
       const oldHandIds = new Set(prevHandIds);
       const oldDiscard = S.discard ? [...S.discard] : [];
@@ -2727,6 +2921,9 @@ function sambungWS(onOpenFn) {
       attemptReconnect();
     } else if (S.players.length) {
       pesan('Koneksi terputus. Silakan masuk kembali ke meja.');
+    } else if (document.visibilityState === 'visible') {
+      clearTimeout(_presenceReconnectTimer);
+      _presenceReconnectTimer = setTimeout(connectLobbyPresence, 2500);
     }
   };
 }
@@ -2778,6 +2975,16 @@ try {
     if (_inviteRoom) $('kode').value = _inviteRoom;
   }
 } catch {}
+let _namaDeb = null;
+$('nama').addEventListener('input', () => {
+  clearTimeout(_namaDeb);
+  _namaDeb = setTimeout(() => { sendPresenceHello(); renderOnlineLists(); }, 300);
+});
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-invite-id]');
+  if (btn && !btn.disabled) inviteOnlinePlayer(btn.dataset.inviteId);
+});
+if (!autoRejoiningOnBoot) connectLobbyPresence();
 
 function gabung(bots) {
   ensureAudio();
@@ -3074,7 +3281,9 @@ function render() {
         <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Klik untuk Batal)' : '✓ Konfirmasi Siap'}</button>
         ${P.length < 4 ? '<button type="button" class="btn" id="bIsi">Isi Kursi Kosong dgn Bot</button>' : ''}
       </div>` : ''}
+      ${P.length < 4 ? '<div class="placard-online"><div class="placard-online-head"><span>Pemain Online</span><span>1-Klik Undang</span></div><div id="placardOnlineList"></div></div>' : ''}
     </div>`;
+    renderOnlineLists();
   } else {
     const isLsMob = vh <= 520 && vw > vh;
     const L = S.discard.length, idx = depth ? L - depth : L;
