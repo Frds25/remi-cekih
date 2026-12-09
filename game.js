@@ -233,7 +233,7 @@ function isValidTwoCardWait(pair, hasAnySeri) {
 }
 
 function findWinningWaits(hand, tableMelds, playerRef) {
-  if (!Array.isArray(hand) || hand.length < 1 || hand.length > 7) return [];
+  if (!Array.isArray(hand) || hand.length < 2 || hand.length > 7) return [];
   const simPlayer = {
     hand,
     melds: tableMelds || [],
@@ -259,14 +259,14 @@ function findWinningWaits(hand, tableMelds, playerRef) {
 
 function isCekihHandValid(player) {
   if (!player || !Array.isArray(player.hand)) return false;
-  if (player.hand.length < 1 || player.hand.length > 7) return false;
+  if (player.hand.length < 2 || player.hand.length > 7) return false;
   return findWinningWaits(player.hand, player.melds, player).length > 0;
 }
 
 function findCekihPlans(player, lock, preferredDiscardId = null) {
   if (!player || lock || player.cekih) return [];
   const hand = player.hand;
-  if (hand.length < 2 || hand.length > 8) return [];
+  if (hand.length < 3 || hand.length > 8) return [];
 
   const allPlans = [];
   for (let i = 0; i < hand.length; i++) {
@@ -275,7 +275,7 @@ function findCekihPlans(player, lock, preferredDiscardId = null) {
     if (preferredDiscardId && disc.id !== preferredDiscardId) continue;
 
     const rem = hand.filter((_, idx) => idx !== i);
-    if (rem.length > 7) continue;
+    if (rem.length < 2 || rem.length > 7) continue;
 
     const waits = findWinningWaits(rem, player.melds, player);
     if (waits.length > 0) {
@@ -319,7 +319,7 @@ function couldConnect(c, hand) {
 function findDiscardWin(p, c) {
   if (!p || !p.cekih || !c || c.rank === 0) return null;
   const hand = p.hand;
-  if (!hand.length || hand.length > 7) return null;
+  if (hand.length < 2 || hand.length > 7) return null;
   if (!couldConnect(c, hand)) return null;
   const needSeri = !hasSeri(p);
   const all = [...hand, c];
@@ -421,9 +421,7 @@ function evaluatePlayerStatus(room, pIdx) {
     }
     for (let i = 0; i < hand.length; i++) {
       const rem = hand.filter((_, idx) => idx !== i);
-      if (rem.length === 0) {
-        if (!needSeri && p.melds.length > 0) toom = true;
-      } else if (rem.length <= 7 && canFormAllMelds(rem, needSeri)) {
+      if (rem.length >= 3 && rem.length <= 7 && canFormAllMelds(rem, needSeri)) {
         toom = true;
       }
     }
