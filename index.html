@@ -617,8 +617,8 @@
   }
   .lobby-nav {
     flex: 0 0 auto;
-    width: 100%; max-width: 1120px; margin: 0 auto;
-    padding: 12px 24px;
+    width: 100%; max-width: 1380px; margin: 0 auto;
+    padding: 12px clamp(16px, 2.5vw, 32px);
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     border-bottom: 1px solid var(--border);
   }
@@ -642,12 +642,12 @@
 
   .lobby-main {
     flex: 1 0 auto;
-    width: 100%; max-width: 1120px; margin: 0 auto;
-    padding: 18px 24px 28px;
+    width: 100%; max-width: 1380px; margin: 0 auto;
+    padding: 16px clamp(16px, 2.5vw, 32px) 22px;
     display: grid;
-    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-    gap: 18px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
   }
   .panel {
     background: var(--surface);
@@ -689,11 +689,13 @@
   .online-row input { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; letter-spacing: 2px; font-weight: 700; width: 100%; }
   .panel .btn { padding: 11px 16px; border-radius: 8px; font-size: .86rem; }
 
-  .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
+  .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .lobby-col-left #gabung { flex: 1 1 auto; justify-content: space-between; }
+  .lobby-col-right #lobbyRulesCard { margin-top: auto; }
+  #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 175px; overflow-y: auto; scrollbar-width: thin; }
   .side-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 18px; display: flex; flex-direction: column; gap: 11px;
+    padding: 14px 18px; display: flex; flex-direction: column; gap: 10px;
     box-shadow: 0 6px 18px rgba(0,0,0,0.22);
   }
   .side-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 9px; }
@@ -1443,18 +1445,6 @@
         </label>
       </div>
       </form>
-
-      <div class="side-card" id="lobbyRulesCard">
-        <div class="side-card-head">
-          <h3>Ringkasan Aturan</h3>
-          <span class="side-card-sub">Standar Meja</span>
-        </div>
-        <ul class="rules-quick">
-          <li><b>Seri &amp; Tris:</b> Seri Angka (2–10), Seri Raja (J–Q–K–A), atau Tris/Four. Maksimal 1 Joker per kombinasi.</li>
-          <li><b>Ambil Buangan:</b> Wajib menyertakan minimal 2 kartu non-Joker dari tangan.</li>
-          <li><b>Arah Cekih:</b> Berurutan P1 → P2 → P3 → P4 → P1 pada buangan terbaru.</li>
-        </ul>
-      </div>
     </div>
 
     <aside class="lobby-col-right lobby-side">
@@ -1486,6 +1476,18 @@
         <div id="lobbyTopBox">
           <p class="kecil" style="padding:10px 0;text-align:center">Memuat peringkat...</p>
         </div>
+      </div>
+
+      <div class="side-card" id="lobbyRulesCard">
+        <div class="side-card-head">
+          <h3>Ringkasan Aturan</h3>
+          <span class="side-card-sub">Standar Meja</span>
+        </div>
+        <ul class="rules-quick">
+          <li><b>Seri &amp; Tris:</b> Seri Angka (2–10), Seri Raja (J–Q–K–A), atau Tris/Four. Maksimal 1 Joker per kombinasi.</li>
+          <li><b>Ambil Buangan:</b> Wajib menyertakan minimal 2 kartu non-Joker dari tangan.</li>
+          <li><b>Arah Cekih:</b> Berurutan P1 → P2 → P3 → P4 → P1 pada buangan terbaru.</li>
+        </ul>
       </div>
     </aside>
   </main>
