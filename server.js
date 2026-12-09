@@ -116,6 +116,7 @@ function createRoom(code, targetScore = 400, turnSec = 30) {
     deadCards: [],
     lastDiscard: null,
     players: [],
+    spectators: [],
     deadline: 0,
     log: 'Menunggu pemain lain bergabung...',
     roundSummary: null,
@@ -138,7 +139,26 @@ function clearRoomTimers(room) {
   }
 }
 
+function buildPublicPlayersView(room, revealAll) {
+  return room.players.map((pl) => ({
+    name: pl.name,
+    score: pl.score,
+    n: pl.hand.length,
+    melds: pl.melds,
+    cekih: pl.cekih,
+    deadPenalty: pl.deadPenalty || 0,
+    micOn: !!pl.micOn,
+    ready: !!pl.ready,
+    isBot: pl.isBot,
+    openHand: revealAll ? pl.hand : null
+  }));
+}
+
 function broadcast(room) {
+  const revealAll = room.phase === 'round_end' || room.phase === 'match_end';
+  const specList = (room.spectators || []).map((s) => ({ id: s.id, name: s.name, micOn: !!s.micOn, wantTakeover: !!s.wantTakeover }));
+  const publicPlayers = buildPublicPlayersView(room, revealAll);
+
   room.players.forEach((p, i) => {
     if (!p.ws || p.ws.readyState !== WebSocket.OPEN) return;
     const isOverflowMe = room.phase === 'play' && room.turn === i && room.step === 'overflow';
@@ -161,6 +181,8 @@ function broadcast(room) {
       turnMs: room.turnMs,
       targetScore: room.targetScore,
       isHost: !!(p.token && p.token === room.hostToken),
+      isSpectator: false,
+      spectators: specList,
       log: room.log,
       me: i,
       hand: handView,
@@ -169,27 +191,58 @@ function broadcast(room) {
       siap: room.phase === 'play' ? game.evaluatePlayerStatus(room, i) : { tersusun: 0, toom: false, cekih: false },
       roundSummary: room.roundSummary,
       matchWinner: room.matchWinner,
-      players: room.players.map((pl) => ({
-        name: pl.name,
-        score: pl.score,
-        n: pl.hand.length,
-        melds: pl.melds,
-        cekih: pl.cekih,
-        deadPenalty: pl.deadPenalty || 0,
-        micOn: !!pl.micOn,
-        ready: !!pl.ready,
-        isBot: pl.isBot,
-        openHand: (room.phase === 'round_end' || room.phase === 'match_end') ? pl.hand : null
-      }))
+      players: publicPlayers
     };
     p.ws.send(JSON.stringify(payload));
   });
+
+  if (room.spectators && room.spectators.length) {
+    for (const sp of room.spectators) {
+      if (!sp.ws || sp.ws.readyState !== WebSocket.OPEN) continue;
+      try {
+        sp.ws.send(JSON.stringify({
+          t: 'state',
+          code: room.code,
+          phase: room.phase,
+          round: room.round,
+          turn: room.turn,
+          step: 'watch',
+          lock: room.lock,
+          deck: room.deck.length,
+          discard: room.discard,
+          deadCards: room.deadCards,
+          deadline: room.deadline,
+          turnMs: room.turnMs,
+          targetScore: room.targetScore,
+          isHost: false,
+          isSpectator: true,
+          myTakeoverQueued: !!sp.wantTakeover,
+          spectators: specList,
+          log: room.log,
+          me: -1,
+          hand: [],
+          purpleIds: [],
+          cekihInfo: null,
+          siap: { tersusun: 0, toom: false, cekih: false },
+          roundSummary: room.roundSummary,
+          matchWinner: room.matchWinner,
+          players: publicPlayers
+        }));
+      } catch {}
+    }
+  }
 }
 
 function broadcastNotice(room, msg) {
+  const payload = JSON.stringify({ t: 'notice', msg });
   for (const pl of room.players) {
     if (pl && !pl.isBot && pl.ws && pl.ws.readyState === WebSocket.OPEN) {
-      pl.ws.send(JSON.stringify({ t: 'notice', msg }));
+      try { pl.ws.send(payload); } catch {}
+    }
+  }
+  for (const sp of (room.spectators || [])) {
+    if (sp && sp.ws && sp.ws.readyState === WebSocket.OPEN) {
+      try { sp.ws.send(payload); } catch {}
     }
   }
 }
@@ -343,6 +396,52 @@ function performOverflowDiscard(room, pIdx, idx) {
   if (lastDiscard) scheduleBotCekihWinIfAny(room, lastDiscard, byIdx);
 }
 
+function processPendingBotTakeovers(room) {
+  if (!room || !room.spectators || !room.spectators.length) return;
+  const remaining = [];
+  let changed = false;
+  for (const sp of room.spectators) {
+    if (!sp.wantTakeover) {
+      remaining.push(sp);
+      continue;
+    }
+    const botIdx = room.players.findIndex((pl) => pl.isBot);
+    if (botIdx === -1) {
+      sp.wantTakeover = false;
+      remaining.push(sp);
+      try {
+        if (sp.ws && sp.ws.readyState === WebSocket.OPEN) {
+          sp.ws.send(JSON.stringify({ t: 'notice', msg: 'Semua kursi Bot sudah terisi pemain lain.' }));
+        }
+      } catch {}
+      continue;
+    }
+    const bp = room.players[botIdx];
+    bp.ws = sp.ws;
+    bp.isBot = false;
+    bp.disconnected = false;
+    bp.micOn = !!sp.micOn;
+    bp.name = sp.name;
+    bp.originalName = sp.name;
+    bp.token = crypto.randomBytes(8).toString('hex');
+    if (sp.ws) {
+      sp.ws._spectateRoom = null;
+      sp.ws._room = room;
+      sp.ws._player = bp;
+      try {
+        if (sp.ws.readyState === WebSocket.OPEN) {
+          sp.ws.send(JSON.stringify({ t: 'session', token: bp.token, room: room.code }));
+          sp.ws.send(JSON.stringify({ t: 'notice', msg: `Ronde selesai! Kamu sekarang menggantikan kursi Bot ${botIdx + 1}.` }));
+        }
+      } catch {}
+    }
+    room.log = `${sp.name} menggantikan kursi Bot ${botIdx + 1} untuk ronde berikutnya!`;
+    changed = true;
+  }
+  room.spectators = remaining;
+  if (changed) broadcastPresence();
+}
+
 function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
   clearRoomTimers(room);
   room.phase = 'round_end';
@@ -444,10 +543,12 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
       score: room.players[endCheck.champion].score
     };
     room.log = `MATCH SELESAI! ${room.matchWinner.name} Juara dengan ${room.matchWinner.score} poin!`;
+    processPendingBotTakeovers(room);
     broadcast(room);
     return;
   }
 
+  processPendingBotTakeovers(room);
   broadcast(room);
   const nextStarter = winnerIdx !== null ? winnerIdx : (room.dealer + 1) % 4;
   room.nextRoundTimer = setTimeout(() => {
@@ -638,6 +739,17 @@ function scheduleBotIfNeeded(room) {
 }
 
 function detachSocketFromRoom(ws, reason = 'disconnect') {
+  if (ws._spectateRoom) {
+    const sRoom = ws._spectateRoom;
+    ws._spectateRoom = null;
+    if (sRoom.spectators) {
+      const si = sRoom.spectators.findIndex((s) => s.ws === ws || s.id === ws._clientId);
+      if (si !== -1) {
+        sRoom.spectators.splice(si, 1);
+        broadcast(sRoom);
+      }
+    }
+  }
   const room = ws._room;
   const p = ws._player;
   ws._room = null;
@@ -870,11 +982,82 @@ function handleMessage(ws, raw) {
     return;
   }
 
-  const room = ws._room;
-  const p = ws._player;
-  if (!room || !p) return;
-  const pIdx = room.players.indexOf(p);
-  if (pIdx === -1) return;
+  if (m.t === 'spectate') {
+    if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
+    const cleanCode = String(m.room || '').toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 16);
+    const room = rooms.get(cleanCode);
+    if (!room || room.code.startsWith('SOLO_')) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan atau bersifat privat (Solo).' }));
+      return;
+    }
+    const presName = (ws._presence && ws._presence.name) || (ws._presence && ws._presence.device) || 'Penonton';
+    const name = String(m.name || presName).trim().slice(0, 14) || 'Penonton';
+    if (!room.spectators) room.spectators = [];
+    room.spectators = room.spectators.filter((s) => s.id !== ws._clientId);
+    room.spectators.push({ id: ws._clientId, ws, name, micOn: false, wantTakeover: false });
+    ws._spectateRoom = room;
+    broadcast(room);
+    broadcastNotice(room, `${name} masuk sebagai penonton.`);
+    broadcastPresence();
+    return;
+  }
+
+  if (m.t === 'takeover_bot') {
+    const cleanCode = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const room = ws._spectateRoom || rooms.get(cleanCode);
+    if (!room || room.code.startsWith('SOLO_')) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Meja tidak ditemukan.' }));
+      return;
+    }
+    const botIdx = room.players.findIndex((pl) => pl.isBot);
+    if (botIdx === -1) {
+      ws.send(JSON.stringify({ t: 'err', msg: 'Semua kursi sudah diisi pemain manusia.' }));
+      return;
+    }
+
+    const presName = (ws._presence && ws._presence.name) || (ws._presence && ws._presence.device) || '';
+    const name = String(m.name || presName || '').trim().slice(0, 12) || `Pemain ${botIdx + 1}`;
+
+    // Jika ronde sedang berlangsung, antrekan takeover untuk akhir ronde (tidak memotong di tengah ronde)
+    if (room.phase === 'play') {
+      if (!room.spectators) room.spectators = [];
+      let sp = room.spectators.find((s) => s.ws === ws);
+      if (!sp) {
+        if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
+        sp = { id: ws._clientId, ws, name, micOn: false, wantTakeover: !m.cancel };
+        room.spectators.push(sp);
+        ws._spectateRoom = room;
+      } else {
+        sp.wantTakeover = m.cancel ? false : !m.cancel;
+        if (name) sp.name = name;
+      }
+      const msgTxt = sp.wantTakeover
+        ? 'Antrean ganti Bot aktif — kamu akan masuk otomatis setelah ronde ini selesai!'
+        : 'Antrean ganti kursi Bot dibatalkan.';
+      try { ws.send(JSON.stringify({ t: 'notice', msg: msgTxt })); } catch {}
+      broadcast(room);
+      broadcastPresence();
+      return;
+    }
+
+    // Di luar fase play (lobby / round_end / match_end), langsung ambil alih kursi Bot
+    if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
+    const bp = room.players[botIdx];
+    bp.ws = ws;
+    bp.isBot = false;
+    bp.disconnected = false;
+    bp.name = name;
+    bp.originalName = name;
+    bp.token = crypto.randomBytes(8).toString('hex');
+    ws._room = room;
+    ws._player = bp;
+    try { ws.send(JSON.stringify({ t: 'session', token: bp.token, room: room.code })); } catch {}
+    room.log = `${name} menggantikan kursi Bot ${botIdx + 1}!`;
+    broadcast(room);
+    broadcastNotice(room, room.log);
+    broadcastPresence();
+    return;
+  }
 
   if (m.t === 'leave') {
     detachSocketFromRoom(ws, 'leave');
@@ -883,19 +1066,54 @@ function handleMessage(ws, raw) {
   }
 
   if (m.t === 'mic_state') {
-    p.micOn = !!m.on;
-    broadcast(room);
+    if (ws._spectateRoom) {
+      const sp = (ws._spectateRoom.spectators || []).find((s) => s.ws === ws);
+      if (sp) {
+        sp.micOn = !!m.on;
+        broadcast(ws._spectateRoom);
+      }
+      return;
+    }
+    if (ws._room && ws._player) {
+      ws._player.micOn = !!m.on;
+      broadcast(ws._room);
+    }
     return;
   }
 
   if (m.t === 'rtc_signal') {
-    const targetIdx = Number(m.target);
-    if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= room.players.length || targetIdx === pIdx) return;
-    const target = room.players[targetIdx];
-    if (!target || target.isBot || !target.ws || target.ws.readyState !== WebSocket.OPEN) return;
-    target.ws.send(JSON.stringify({ t: 'rtc_signal', from: pIdx, data: m.data }));
+    const r = ws._room || ws._spectateRoom;
+    if (!r) return;
+    const fromKey = ws._spectateRoom
+      ? `s_${ws._clientId}`
+      : (ws._player ? `p_${r.players.indexOf(ws._player)}` : null);
+    if (!fromKey || fromKey === 'p_-1') return;
+
+    const targetStr = String(m.target || '');
+    let targetWs = null;
+    if (targetStr.startsWith('p_')) {
+      const idx = Number(targetStr.slice(2));
+      const pl = r.players[idx];
+      if (pl && !pl.isBot && pl.ws && pl.ws.readyState === WebSocket.OPEN) targetWs = pl.ws;
+    } else if (targetStr.startsWith('s_')) {
+      const sid = targetStr.slice(2);
+      const sp = (r.spectators || []).find((s) => s.id === sid);
+      if (sp && sp.ws && sp.ws.readyState === WebSocket.OPEN) targetWs = sp.ws;
+    } else if (/^\d+$/.test(targetStr)) {
+      const idx = Number(targetStr);
+      const pl = r.players[idx];
+      if (pl && !pl.isBot && pl.ws && pl.ws.readyState === WebSocket.OPEN) targetWs = pl.ws;
+    }
+    if (!targetWs || targetWs === ws) return;
+    targetWs.send(JSON.stringify({ t: 'rtc_signal', from: fromKey, data: m.data }));
     return;
   }
+
+  const room = ws._room;
+  const p = ws._player;
+  if (!room || !p) return;
+  const pIdx = room.players.indexOf(p);
+  if (pIdx === -1) return;
 
   if (m.t === 'room_settings') {
     if (room.phase !== 'lobby') return;
@@ -1304,19 +1522,46 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocket.Server({ server });
 
+function getPublicRoomsList() {
+  const list = [];
+  for (const room of rooms.values()) {
+    if (room.code.startsWith('SOLO_')) continue;
+    const humanCount = room.players.filter((pl) => !pl.isBot).length;
+    const botCount = room.players.filter((pl) => pl.isBot).length;
+    const hostPl = room.players.find((pl) => !pl.isBot) || room.players[0];
+    list.push({
+      code: room.code,
+      phase: room.phase,
+      round: room.round || 0,
+      humanCount,
+      botCount,
+      totalSeats: room.players.length,
+      spectatorCount: (room.spectators || []).length,
+      targetScore: room.targetScore || 400,
+      turnSec: Math.round((room.turnMs || TURN_MS) / 1000),
+      hostName: hostPl ? hostPl.name : 'Host',
+      canJoin: room.phase === 'lobby' && room.players.length < 4,
+      canTakeBot: room.phase !== 'lobby' && botCount > 0,
+      canSpectate: true
+    });
+  }
+  list.sort((a, b) => (b.canJoin - a.canJoin) || (b.canTakeBot - a.canTakeBot) || (b.humanCount - a.humanCount));
+  return list;
+}
+
 function getOnlineUsersList() {
   const list = [];
   for (const client of wss.clients) {
     if (client.readyState !== WebSocket.OPEN || !client._clientId) continue;
     const pres = client._presence || { name: '', device: 'Perangkat' };
-    const r = client._room;
+    const r = client._room || client._spectateRoom;
     const pl = client._player;
     const rawName = (pl && !pl.isBot && pl.name) ? pl.name : (pres.name || '');
     const cleanName = String(rawName).trim().slice(0, 14);
     const device = String(pres.device || 'Perangkat').trim().slice(0, 32) || 'Perangkat';
     const hasName = cleanName.length > 0;
     const label = hasName ? cleanName : device;
-    const status = r ? (r.phase === 'lobby' ? 'waiting' : 'playing') : 'lobby';
+    const status = client._spectateRoom ? 'spectating' : (r ? (r.phase === 'lobby' ? 'waiting' : 'playing') : 'lobby');
     list.push({
       id: client._clientId,
       label,
@@ -1335,7 +1580,7 @@ let _presenceTimer = null;
 function broadcastPresence() {
   clearTimeout(_presenceTimer);
   _presenceTimer = setTimeout(() => {
-    const payload = JSON.stringify({ t: 'online_users', list: getOnlineUsersList() });
+    const payload = JSON.stringify({ t: 'online_users', list: getOnlineUsersList(), rooms: getPublicRoomsList() });
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         try { client.send(payload); } catch {}
@@ -1348,7 +1593,7 @@ wss.on('connection', (ws) => {
   ws._clientId = crypto.randomBytes(4).toString('hex');
   ws._presence = { id: ws._clientId, name: '', device: 'Perangkat' };
   try {
-    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, list: getOnlineUsersList() }));
+    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, list: getOnlineUsersList(), rooms: getPublicRoomsList() }));
   } catch {}
   ws.missedPings = 0;
   ws.on('pong', () => { ws.missedPings = 0; });
