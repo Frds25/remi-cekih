@@ -1,49 +1,38 @@
-// Mesin Aturan Remi CEKIH — Single Source of Truth
-// Rank: 2-10, J=11, Q=12, K=13, A=14, Joker=0.
-
 const SUITS = ['S', 'H', 'D', 'C'];
-const SUIT_NAME = { S: 'Sekop', H: 'Hati', D: 'Wajik', C: 'Keriting' };
+const NAMA_SUIT = { S: 'Sekop', H: 'Hati', D: 'Wajik', C: 'Keriting' };
+
+function rankLabel(r) {
+  return r === 0 ? 'JK' : r === 14 ? 'A' : r === 13 ? 'K' : r === 12 ? 'Q' : r === 11 ? 'J' : String(r);
+}
+
 function formatCard(cOrId) {
   const id = typeof cOrId === 'string' ? cOrId : (cOrId && cOrId.id);
   if (!id) return '';
   if (id.startsWith('JK')) return 'Joker';
-  const suit = id.slice(-1);
-  const rank = id.slice(0, -1);
-  return SUIT_NAME[suit] ? `${rank} ${SUIT_NAME[suit]}` : id;
+  const s = id.slice(-1);
+  return NAMA_SUIT[s] ? `${id.slice(0, -1)} ${NAMA_SUIT[s]}` : id;
 }
 
-const LETTER_TO_RANK = { J: 11, Q: 12, K: 13, A: 14 };
-
-function rankLabel(rank) {
-  if (rank === 0) return 'JK';
-  if (rank === 14) return 'A';
-  if (rank === 13) return 'K';
-  if (rank === 12) return 'Q';
-  if (rank === 11) return 'J';
-  return String(rank);
-}
-
-function parseCard(str, jokerIdx = 1) {
-  if (!str) return null;
-  if (str === 'JK' || str.startsWith('JK')) {
-    return { id: str === 'JK' ? `JK${jokerIdx}` : str, rank: 0, suit: null };
-  }
-  const suit = str.slice(-1);
-  const r = str.slice(0, -1);
-  const rank = LETTER_TO_RANK[r] || parseInt(r, 10);
-  if (!rank || !SUITS.includes(suit)) return null;
-  return { id: `${rankLabel(rank)}${suit}`, rank, suit };
+function parseCard(id) {
+  if (!id || typeof id !== 'string') return null;
+  if (id === 'JK1' || id === 'JK2') return { id, rank: 0, suit: 'J' };
+  const s = id.slice(-1);
+  if (!SUITS.includes(s)) return null;
+  const rStr = id.slice(0, -1);
+  const r = rStr === 'A' ? 14 : rStr === 'K' ? 13 : rStr === 'Q' ? 12 : rStr === 'J' ? 11 : parseInt(rStr, 10);
+  if (!Number.isInteger(r) || r < 2 || r > 14) return null;
+  return { id, rank: r, suit: s };
 }
 
 function createDeck() {
   const deck = [];
-  for (const suit of SUITS) {
-    for (let rank = 2; rank <= 14; rank++) {
-      deck.push({ id: `${rankLabel(rank)}${suit}`, rank, suit });
+  for (const s of SUITS) {
+    for (let r = 2; r <= 14; r++) {
+      deck.push({ id: `${rankLabel(r)}${s}`, rank: r, suit: s });
     }
   }
-  deck.push({ id: 'JK1', rank: 0, suit: null });
-  deck.push({ id: 'JK2', rank: 0, suit: null });
+  deck.push({ id: 'JK1', rank: 0, suit: 'J' });
+  deck.push({ id: 'JK2', rank: 0, suit: 'J' });
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -51,185 +40,109 @@ function createDeck() {
   return deck;
 }
 
-function cardBaseVal(rank) {
-  if (rank === 0) return 250;
-  if (rank === 14) return 15;
-  if (rank >= 11) return 10;
+function cardBaseVal(r) {
+  if (r === 0) return 0;
+  if (r === 14) return 15;
+  if (r >= 11) return 10;
   return 5;
 }
 
-// Nilai Kartu Tutupan saat menutup (Menutup Biasa / CEKIH):
-// 2-10 = 50, J/Q/K = 100, AS = 150, Joker = 500
 function tutupanValue(c) {
-  if (!c) return 50;
+  if (!c) return 0;
   if (c.rank === 0) return 500;
   if (c.rank === 14) return 150;
   if (c.rank >= 11) return 100;
   return 50;
 }
 
-// Denda Kartu Mati (kartu kelebihan > 7 yang dibuang):
-// 2-10 = -50, J/Q/K = -100, AS = -150, Joker = -250
 function deadCardPenalty(c) {
-  if (!c) return 50;
+  if (!c) return 0;
   if (c.rank === 0) return 250;
   if (c.rank === 14) return 150;
   if (c.rank >= 11) return 100;
   return 50;
 }
 
-function isMeld(cards) {
+function isSeriMeld(cards) {
   if (!Array.isArray(cards) || cards.length < 3 || cards.length > 9) return false;
-  const reg = cards.filter((c) => c && c.rank !== 0);
-  const jk = cards.length - reg.length;
-  if (jk > 1 || reg.length < 2) return false;
+  const jkCount = cards.filter((c) => c.rank === 0).length;
+  if (jkCount > 1) return false;
+  const normals = cards.filter((c) => c.rank !== 0);
+  if (normals.length < 2) return false;
+  const suit = normals[0].suit;
+  if (!normals.every((c) => c.suit === suit)) return false;
 
-  // Tris / Four: angka sama, simbol berbeda (3-4 kartu)
-  if (
-    cards.length <= 4 &&
-    reg.every((c) => c.rank === reg[0].rank) &&
-    new Set(reg.map((c) => c.suit)).size === reg.length
-  ) {
-    return true;
-  }
-
-  // Seri: simbol sama, kelompok angka (2-10, maks 9) atau kelompok raja (J-Q-K, tepat 3)
-  if (!reg.every((c) => c.suit === reg[0].suit)) return false;
-
-  const isNumberGroup = reg.every((c) => c.rank >= 2 && c.rank <= 10);
-  const isRoyalGroup = reg.every((c) => c.rank >= 11 && c.rank <= 13);
-  if (!isNumberGroup && !isRoyalGroup) return false;
-
-  const ranks = reg.map((c) => c.rank).sort((a, b) => a - b);
+  const ranks = normals.map((c) => c.rank).sort((a, b) => a - b);
   for (let i = 1; i < ranks.length; i++) {
     if (ranks[i] === ranks[i - 1]) return false;
   }
-  const gaps = ranks[ranks.length - 1] - ranks[0] + 1 - ranks.length;
-  if (gaps > jk) return false;
 
-  return isNumberGroup ? cards.length <= 9 : cards.length === 3;
+  const allNum = ranks.every((r) => r >= 2 && r <= 10);
+  const allRoyal = ranks.every((r) => r >= 11 && r <= 13);
+  if (!allNum && !allRoyal) return false;
+
+  const span = ranks[ranks.length - 1] - ranks[0] + 1;
+  return span <= cards.length && cards.length <= (allRoyal ? 3 : 9);
 }
 
-function isSeriMeld(cards) {
-  if (!isMeld(cards)) return false;
-  const reg = cards.filter((c) => c.rank !== 0);
-  return reg.length >= 2 && reg.every((c) => c.suit === reg[0].suit) && reg[0].rank !== reg[1].rank;
+function isTrisMeld(cards) {
+  if (!Array.isArray(cards) || cards.length < 3 || cards.length > 4) return false;
+  const jkCount = cards.filter((c) => c.rank === 0).length;
+  if (jkCount > 1) return false;
+  const normals = cards.filter((c) => c.rank !== 0);
+  if (normals.length < 2) return false;
+  const r = normals[0].rank;
+  if (!normals.every((c) => c.rank === r)) return false;
+  const suits = new Set(normals.map((c) => c.suit));
+  return suits.size === normals.length;
+}
+
+function isMeld(cards) {
+  return isSeriMeld(cards) || isTrisMeld(cards);
 }
 
 function hasSeri(player) {
-  return (player && Array.isArray(player.melds) ? player.melds : []).some((m) => isSeriMeld(m));
+  return Boolean(player && Array.isArray(player.melds) && player.melds.some((m) => isSeriMeld(m)));
 }
 
-// Menutup Biasa tanpa ambil buangan boleh Tris semua jika semua dari Deck;
-// jika pernah ambil buangan, wajib ada minimal 1 Seri.
 function needSeriToClose(player) {
-  return !!(player && player.took) && !hasSeri(player);
-}
-
-function findBestMelds(cards) {
-  const n = cards.length;
-  if (n < 3 || n > 14) return [];
-  const candidates = [];
-  const maxLen = Math.min(9, n);
-
-  function gen(start, mask, chosen) {
-    if (chosen.length >= 3 && chosen.length <= maxLen) {
-      if (isMeld(chosen)) {
-        const seri = isSeriMeld(chosen);
-        const weight = seri ? 100000 + chosen.length * 2000 : 200 + chosen.length * 30;
-        candidates.push({ mask, cards: [...chosen], isSeri: seri, weight });
-      }
-    }
-    if (chosen.length === maxLen) return;
-    for (let i = start; i < n; i++) {
-      chosen.push(cards[i]);
-      gen(i + 1, mask | (1 << i), chosen);
-      chosen.pop();
-    }
-  }
-  gen(0, 0, []);
-
-  const memo = new Map();
-  function solve(usedMask) {
-    if (memo.has(usedMask)) return memo.get(usedMask);
-    let best = { score: 0, list: [] };
-    for (let i = 0; i < candidates.length; i++) {
-      const c = candidates[i];
-      if ((usedMask & c.mask) !== 0) continue;
-      const sub = solve(usedMask | c.mask);
-      const total = c.weight + sub.score;
-      if (total > best.score) {
-        best = { score: total, list: [c, ...sub.list] };
-      }
-    }
-    memo.set(usedMask, best);
-    return best;
-  }
-  return solve(0).list;
+  return Boolean(player && player.took && !hasSeri(player));
 }
 
 function findValidMeldSets(cards) {
   const n = cards.length;
-  if (n < 3 || n > 7) return [{ mask: 0, melds: [], hasSeri: false, score: 0 }];
-
-  const candidates = [];
-  function gen(start, mask, chosen) {
-    if (chosen.length >= 3 && chosen.length <= n) {
-      if (isMeld(chosen)) {
-        const seri = isSeriMeld(chosen);
-        const weight = seri ? 100000 + chosen.length * 2000 : 200 + chosen.length * 30;
-        candidates.push({ mask, cards: [...chosen], isSeri: seri, weight });
-      }
+  if (n < 3) return [];
+  const cands = [];
+  (function gen(start, mask, chosen) {
+    if (chosen.length >= 3 && isMeld(chosen)) {
+      cands.push({ mask, cards: [...chosen], isSeri: isSeriMeld(chosen) });
     }
-    if (chosen.length === n) return;
+    if (chosen.length === Math.min(9, n)) return;
     for (let i = start; i < n; i++) {
       chosen.push(cards[i]);
       gen(i + 1, mask | (1 << i), chosen);
       chosen.pop();
     }
-  }
-  gen(0, 0, []);
+  })(0, 0, []);
 
   const results = [];
-  function dfs(idx, usedMask, picked, hasSeriFlag, score) {
-    results.push({ mask: usedMask, melds: [...picked], hasSeri: hasSeriFlag, score });
-    for (let i = idx; i < candidates.length; i++) {
-      const c = candidates[i];
-      if ((usedMask & c.mask) !== 0) continue;
-      picked.push(c.cards);
-      dfs(i + 1, usedMask | c.mask, picked, hasSeriFlag || c.isSeri, score + c.weight);
+  (function pick(idx, usedMask, picked, hasS) {
+    if (picked.length) results.push({ mask: usedMask, melds: [...picked], hasSeri: hasS });
+    for (let i = idx; i < cands.length; i++) {
+      if ((usedMask & cands[i].mask) !== 0) continue;
+      picked.push(cands[i].cards);
+      pick(i + 1, usedMask | cands[i].mask, picked, hasS || cands[i].isSeri);
       picked.pop();
     }
-  }
-  dfs(0, 0, [], false, 0);
-  results.sort((a, b) => b.score - a.score);
+  })(0, 0, [], false);
   return results;
 }
 
-function canFormAllMelds(cards, requireSeri) {
+function canFormAllMelds(cards, requireSeri = true) {
   if (!cards.length || cards.length > 7) return null;
   const fullMask = (1 << cards.length) - 1;
   const sets = findValidMeldSets(cards);
   return sets.find((s) => s.mask === fullMask && (!requireSeri || s.hasSeri)) || null;
-}
-
-function isValidTwoCardWait(pair, hasAnySeri) {
-  if (!hasAnySeri || !Array.isArray(pair) || pair.length !== 2) return false;
-  const [a, b] = pair;
-  if (a.rank === 0 && b.rank === 0) return false;
-  if (a.rank === 0 || b.rank === 0) return true;
-
-  if (a.rank === b.rank && a.suit !== b.suit) return true;
-
-  if (a.suit === b.suit) {
-    const isNum = a.rank >= 2 && a.rank <= 10 && b.rank >= 2 && b.rank <= 10;
-    if (isNum && Math.abs(a.rank - b.rank) <= 2) return true;
-
-    const isRoyal = a.rank >= 11 && a.rank <= 13 && b.rank >= 11 && b.rank <= 13;
-    if (isRoyal && a.rank !== b.rank) return true;
-  }
-
-  return false;
 }
 
 function findWinningWaits(hand, tableMelds, playerRef) {
@@ -309,7 +222,7 @@ function partitionMelds(cards, requireSeri) {
 function couldConnect(c, hand) {
   const grp = (r) => (r >= 2 && r <= 10 ? 1 : r >= 11 && r <= 13 ? 2 : 0);
   return hand.some((o) => {
-    if (o.rank === 0) return false;
+    if (o.rank === 0) return true;
     if (o.rank === c.rank && o.suit !== c.suit) return true;
     return o.suit === c.suit && o.rank !== c.rank && grp(o.rank) !== 0 &&
       grp(o.rank) === grp(c.rank) && Math.abs(o.rank - c.rank) <= 2;
@@ -337,7 +250,6 @@ function findDiscardWin(p, c) {
   return full ? { tutupan: c, melds: full } : null;
 }
 
-// Sinkronisasi kartu tunggu CEKIH dengan kartu buangan & kartu mati
 function getCekihSyncInfo(player, discard, deadCards, lock) {
   if (!player) return null;
   let simPlayer = null;
@@ -486,7 +398,6 @@ function resolveTakeMeld(target, hand, aboveDiscard, playerHasSeri, preferredDis
   return candidates[0];
 }
 
-// ---------- Perhitungan Poin Akhir Ronde & Match ----------
 function sumRawVal(cards) {
   return cards.reduce((t, c) => t + cardBaseVal(c.rank), 0);
 }
@@ -505,12 +416,7 @@ function bestHandArrangement(hand, tableHasSeri) {
   const cands = [];
   (function gen(start, mask, chosen) {
     if (chosen.length >= 3 && isMeld(chosen)) {
-      cands.push({
-        mask,
-        cards: [...chosen],
-        isSeri: isSeriMeld(chosen),
-        gain: meldPointValue(chosen) + sumRawVal(chosen)
-      });
+      cands.push({ mask, cards: [...chosen], isSeri: isSeriMeld(chosen), val: meldPointValue(chosen) });
     }
     if (chosen.length === Math.min(9, n)) return;
     for (let i = start; i < n; i++) {
@@ -519,135 +425,171 @@ function bestHandArrangement(hand, tableHasSeri) {
       chosen.pop();
     }
   })(0, 0, []);
+
   if (!cands.length) return none;
 
-  const byLow = Array.from({ length: n }, () => []);
-  for (const c of cands) byLow[31 - Math.clz32(c.mask & -c.mask)].push(c);
-
-  const memo = new Map();
-  function solve(used, need) {
-    let i = 0;
-    while (i < n && ((used >> i) & 1)) i++;
-    if (i >= n) return need ? null : { gain: 0, list: [] };
-    const key = used * 2 + (need ? 1 : 0);
-    if (memo.has(key)) return memo.get(key);
-
-    let best = solve(used | (1 << i), need);
-    for (const c of byLow[i]) {
-      if (c.mask & used) continue;
-      const sub = solve(used | c.mask, need && !c.isSeri);
-      if (sub && (!best || c.gain + sub.gain > best.gain)) {
-        best = { gain: c.gain + sub.gain, list: [c, ...sub.list] };
-      }
+  let bestWithSeri = null;
+  let bestAny = null;
+  (function pick(idx, usedMask, chosen, hasS, totalVal) {
+    if (chosen.length) {
+      const cur = { melds: [...chosen], hasSeri: hasS, val: totalVal };
+      if (!bestAny || cur.val > bestAny.val) bestAny = cur;
+      if ((tableHasSeri || hasS) && (!bestWithSeri || cur.val > bestWithSeri.val)) bestWithSeri = cur;
     }
-    memo.set(key, best);
-    return best;
-  }
+    for (let i = idx; i < cands.length; i++) {
+      if ((usedMask & cands[i].mask) !== 0) continue;
+      chosen.push(cands[i].cards);
+      pick(i + 1, usedMask | cands[i].mask, chosen, hasS || cands[i].isSeri, totalVal + cands[i].val);
+      chosen.pop();
+    }
+  })(0, 0, [], false, 0);
 
-  const res = solve(0, !tableHasSeri);
-  if (!res) return none;
-  return { melds: res.list.map((c) => c.cards), hasSeri: res.list.some((c) => c.isSeri) };
+  if (bestWithSeri) return bestWithSeri;
+  if (tableHasSeri && bestAny) return bestAny;
+  return none;
 }
 
-function scoreHandAndTable(pl, allowNoSeri = false) {
-  const tableSeri = hasSeri(pl) || allowNoSeri;
-  const arr = bestHandArrangement(pl.hand, tableSeri);
-  const seriOverall = tableSeri || arr.hasSeri;
-  let meldPts = 0;
-  let leftoverPenalty = 0;
+function findBestMelds(hand) {
+  const n = hand.length;
+  if (n < 3) return [];
+  const cands = [];
+  (function gen(start, mask, chosen) {
+    if (chosen.length >= 3 && isMeld(chosen)) {
+      cands.push({ mask, cards: [...chosen], isSeri: isSeriMeld(chosen), score: meldPointValue(chosen) + chosen.length });
+    }
+    if (chosen.length === Math.min(9, n)) return;
+    for (let i = start; i < n; i++) {
+      chosen.push(hand[i]);
+      gen(i + 1, mask | (1 << i), chosen);
+      chosen.pop();
+    }
+  })(0, 0, []);
 
-  for (const m of pl.melds) {
-    if (seriOverall) meldPts += meldPointValue(m);
-    else leftoverPenalty += sumRawVal(m);
+  let best = [];
+  let bestScore = -1;
+  (function pick(idx, usedMask, chosen, score) {
+    if (score > bestScore) {
+      bestScore = score;
+      best = [...chosen];
+    }
+    for (let i = idx; i < cands.length; i++) {
+      if ((usedMask & cands[i].mask) !== 0) continue;
+      chosen.push(cands[i]);
+      pick(i + 1, usedMask | cands[i].mask, chosen, score + cands[i].score + (cands[i].isSeri ? 20 : 0));
+      chosen.pop();
+    }
+  })(0, 0, [], 0);
+  return best;
+}
+
+function scoreHandAndTable(player) {
+  const tableMelds = player.melds || [];
+  const hand = player.hand || [];
+  const tableHasSeri = tableMelds.some((m) => isSeriMeld(m));
+  const arr = bestHandArrangement(hand, tableHasSeri || !player.took);
+  const allMelds = [...tableMelds, ...arr.melds];
+  const anySeri = tableHasSeri || arr.hasSeri;
+
+  const usedInHand = new Set(arr.melds.flat());
+  const leftover = hand.filter((c) => !usedInHand.has(c));
+
+  if (player.took && !anySeri) {
+    const allCards = [...tableMelds.flat(), ...hand];
+    const minus = sumRawVal(allCards);
+    return {
+      pts: -minus,
+      hasSeri: false,
+      meldPts: 0,
+      leftoverMinus: minus
+    };
   }
 
-  if (seriOverall) {
-    const inMeld = new Set(arr.melds.flat());
-    for (const m of arr.melds) meldPts += meldPointValue(m);
-    for (const c of pl.hand) if (!inMeld.has(c)) leftoverPenalty += cardBaseVal(c.rank);
-  } else {
-    leftoverPenalty += sumRawVal(pl.hand);
-  }
-
+  const meldPts = allMelds.reduce((t, m) => t + meldPointValue(m), 0);
+  const leftoverMinus = sumRawVal(leftover);
   return {
-    pts: meldPts - leftoverPenalty,
+    pts: meldPts - leftoverMinus,
+    hasSeri: true,
     meldPts,
-    leftoverPenalty,
-    hasSeri: seriOverall
+    leftoverMinus
   };
 }
 
-function matchEnd(scores, targetScore = 400) {
-  if (!Array.isArray(scores) || !scores.length) return null;
-  const target = [350, 400, 450].includes(Number(targetScore)) ? Number(targetScore) : 400;
-  if (!scores.some((s) => s >= target || s <= -target)) return null;
-  return { champion: scores.indexOf(Math.max(...scores)) };
-}
-
-// ---------- AI Bot Helpers ----------
-function synergy(c, hand) {
-  if (c.rank === 0) return 100;
-  let s = 0;
-  for (const o of hand) {
-    if (o === c || o.rank === 0) continue;
-    if (o.rank === c.rank && o.suit !== c.suit) s += 3;
-    if (o.suit === c.suit) {
-      const sameGroup =
-        (c.rank >= 2 && c.rank <= 10 && o.rank >= 2 && o.rank <= 10) ||
-        (c.rank >= 11 && c.rank <= 13 && o.rank >= 11 && o.rank <= 13);
-      if (sameGroup) {
-        const d = Math.abs(o.rank - c.rank);
-        if (d === 1) s += 3;
-        else if (d === 2) s += 2;
+function findBotTake(p, discard, playerHasSeri) {
+  const hand = Array.isArray(p) ? p : (p && p.hand);
+  if (!Array.isArray(hand) || !Array.isArray(discard) || !discard.length) return null;
+  const maxDepth = Math.min(discard.length, 6);
+  for (let d = 1; d <= maxDepth; d++) {
+    const slice = discard.slice(discard.length - d);
+    const target = slice[0];
+    if (target.rank === 0) continue;
+    const above = slice.slice(1);
+    const n = hand.length;
+    for (let mask = 0; mask < (1 << n); mask++) {
+      const pick = [];
+      for (let i = 0; i < n; i++) if ((mask & (1 << i)) !== 0) pick.push(hand[i]);
+      if (!validHandForDiscardTake(pick)) continue;
+      const resolved = resolveTakeMeld(target, pick, above, playerHasSeri, null);
+      if (resolved) {
+        return {
+          depth: d,
+          handIds: pick.map((c) => c.id),
+          discardIds: resolved.subIds,
+          meld: resolved.meld,
+          isSeri: resolved.isSeri
+        };
       }
     }
-  }
-  return s;
-}
-
-function bestBotDiscard(hand) {
-  const bestMelds = findBestMelds(hand);
-  const protectedIds = new Set();
-  for (const m of bestMelds) {
-    for (const c of m.cards) protectedIds.add(c.id);
-  }
-  const candidates = hand.filter((c) => c.rank !== 0 && !protectedIds.has(c.id));
-  const pool = candidates.length ? candidates : hand.filter((c) => c.rank !== 0);
-  if (!pool.length) return null;
-
-  pool.sort((a, b) => {
-    const synDiff = synergy(a, hand) - synergy(b, hand);
-    if (synDiff !== 0) return synDiff;
-    return cardBaseVal(b.rank) - cardBaseVal(a.rank);
-  });
-  return pool[0];
-}
-
-function findBotTake(hand, discard, playerHasSeri) {
-  const maxD = Math.min(7, discard.length);
-  for (let d = 1; d <= maxD; d++) {
-    const preview = discard.slice(discard.length - d);
-    const target = preview[0];
-    const above = preview.slice(1);
-
-    for (let i = 0; i < hand.length; i++) {
-      for (let j = i + 1; j < hand.length; j++) {
-        const pair = [hand[i], hand[j]];
-        if (!validHandForDiscardTake(pair)) continue;
-        const res = resolveTakeMeld(target, pair, above, playerHasSeri, null);
-        if (res && (res.isSeri || playerHasSeri)) {
-          return { depth: d, usedHandIds: pair.map((c) => c.id), res };
-        }
-      }
-    }
-
-
   }
   return null;
 }
 
+function cardSynergy(card, hand) {
+  if (!card || card.rank === 0) return 99;
+  const grp = (r) => (r >= 2 && r <= 10 ? 1 : r >= 11 && r <= 13 ? 2 : 0);
+  let syn = 0;
+  for (const o of hand) {
+    if (o === card || o.rank === 0) continue;
+    if (o.rank === card.rank) syn += 3;
+    if (o.suit === card.suit && grp(o.rank) !== 0 && grp(o.rank) === grp(card.rank)) {
+      const d = Math.abs(o.rank - card.rank);
+      if (d === 1) syn += 4;
+      else if (d === 2) syn += 2;
+    }
+  }
+  return syn;
+}
+
+function bestBotDiscard(hand, player) {
+  if (!hand || !hand.length) return null;
+  const nonJk = hand.filter((c) => c.rank !== 0);
+  const pool = nonJk.length ? nonJk : hand;
+  const bestMelds = findBestMelds(hand);
+  const inMeld = new Set(bestMelds.flatMap((m) => m.cards.map((c) => c.id)));
+  const candidates = pool.filter((c) => !inMeld.has(c.id));
+  const list = candidates.length ? candidates : pool;
+  list.sort((a, b) => {
+    const sa = cardSynergy(a, hand);
+    const sb = cardSynergy(b, hand);
+    if (sa !== sb) return sa - sb;
+    return cardBaseVal(b.rank) - cardBaseVal(a.rank);
+  });
+  return list[0];
+}
+
+function matchEnd(playersOrScores, targetScore = 400) {
+  if (!Array.isArray(playersOrScores) || !playersOrScores.length) return null;
+  const scores = playersOrScores.map((p) => (typeof p === 'number' ? p : (p && p.score) || 0));
+  if (!scores.some((s) => Math.abs(s) >= targetScore)) return null;
+  let champIdx = 0;
+  for (let i = 1; i < scores.length; i++) {
+    if (scores[i] > scores[champIdx]) champIdx = i;
+  }
+  return { champion: champIdx };
+}
+
 module.exports = {
   SUITS,
+  NAMA_SUIT,
   rankLabel,
   formatCard,
   parseCard,
@@ -655,30 +597,24 @@ module.exports = {
   cardBaseVal,
   tutupanValue,
   deadCardPenalty,
-  isMeld,
   isSeriMeld,
+  isTrisMeld,
+  isMeld,
   hasSeri,
   needSeriToClose,
-  findBestMelds,
-  findValidMeldSets,
   canFormAllMelds,
-  isValidTwoCardWait,
+  findWinningWaits,
   isCekihHandValid,
   findCekihPlans,
-  partitionMelds,
-  couldConnect,
   findDiscardWin,
   getCekihSyncInfo,
   getPurpleIdsForPlayer,
   evaluatePlayerStatus,
   validHandForDiscardTake,
   resolveTakeMeld,
-  sumRawVal,
-  meldPointValue,
-  bestHandArrangement,
   scoreHandAndTable,
-  matchEnd,
-  synergy,
+  findBestMelds,
+  findBotTake,
   bestBotDiscard,
-  findBotTake
+  matchEnd
 };
