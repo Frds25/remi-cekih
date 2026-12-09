@@ -313,7 +313,7 @@ function getCekihSyncInfo(player, discard, deadCards, lock) {
 function getPurpleIdsForPlayer(room, pIdx) {
   const p = room.players[pIdx];
   if (!p || !p.cekih || !room.lastDiscard) return [];
-  const prevIdx = (pIdx + 3) % 4; // P4->P1, P1->P2, P2->P3, P3->P4
+  const prevIdx = (pIdx + 3) % 4;
   if (room.lastDiscard.byIdx !== prevIdx) return [];
   const card = room.discard.find((c) => c.id === room.lastDiscard.cardId);
   if (!card) return [];
@@ -530,12 +530,15 @@ function findBotTake(p, discard, playerHasSeri) {
       if (!validHandForDiscardTake(pick)) continue;
       const resolved = resolveTakeMeld(target, pick, above, playerHasSeri, null);
       if (resolved) {
+        const usedHandIds = pick.map((c) => c.id);
         return {
           depth: d,
-          handIds: pick.map((c) => c.id),
+          handIds: usedHandIds,
+          usedHandIds,
           discardIds: resolved.subIds,
           meld: resolved.meld,
-          isSeri: resolved.isSeri
+          isSeri: resolved.isSeri,
+          res: resolved
         };
       }
     }
