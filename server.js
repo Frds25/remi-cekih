@@ -759,8 +759,8 @@ function scheduleBotIfNeeded(room) {
 
       if (tryBotClose(room, cur, room.turn)) return;
 
-      if (!room.lock && !cur.cekih) {
-        const plans = game.findCekihPlans(cur, room.lock);
+      if (!cur.cekih) {
+        const plans = game.findCekihPlans(cur, false);
         if (plans.length > 0) {
           const plan = plans[0];
           if (plan.discardCard) {
@@ -1510,14 +1510,13 @@ function handleMessage(ws, raw) {
 
   if (m.t === 'cekih') {
     if (room.step !== 'act') return err(p, 'Tarik kartu dulu sebelum menyatakan CEKIH.');
-    if (room.lock) return err(p, 'Tidak bisa CEKIH di giliran yang sama setelah mengambil buangan.');
     if (p.cekih) return err(p, 'Kamu sudah berstatus CEKIH.');
 
     if (m.id && (typeof m.id !== 'string' || !p.hand.some((c) => c.id === m.id))) {
       return err(p, 'Kartu yang dipilih tidak ada di tangan.');
     }
 
-    const plans = game.findCekihPlans(p, room.lock, m.id || null);
+    const plans = game.findCekihPlans(p, false, m.id || null);
     if (!plans.length) {
       return err(p, 'Belum memenuhi syarat CEKIH (butuh minimal 1 Seri + sisa 1 atau 2 kartu tunggu setelah buang 1 kartu, maksimal 7 kartu sisa tangan).');
     }
