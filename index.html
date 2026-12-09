@@ -432,8 +432,17 @@
     cursor: grab; transform-origin: 50% 150%;
     transform: rotate(var(--rot, 0deg)) translateY(var(--arc, 0px));
     box-shadow: -2px 3px 8px rgba(0,0,0,0.4);
-    transition: transform .18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .16s ease, opacity .15s ease;
+    transition: transform .34s cubic-bezier(0.22, 1.24, 0.36, 1), box-shadow .16s ease, opacity .15s ease;
     overflow: visible;
+    will-change: transform;
+  }
+  @keyframes kartuMasukSpring {
+    0% { opacity: 0; transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 24px)) scale(0.84); }
+    62% { opacity: 1; transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) + 4px)) scale(1.06); }
+    100% { opacity: 1; transform: rotate(var(--rot, 0deg)) translateY(var(--arc, 0px)) scale(1); }
+  }
+  #tangan .card.baru-masuk {
+    animation: kartuMasukSpring .38s cubic-bezier(0.22, 1.28, 0.36, 1) both;
   }
   #tangan .card svg { border-radius: 4px; }
   #tangan .card:active { cursor: grabbing; }
@@ -1615,24 +1624,32 @@ function cariMeldSeriPrioritas(cards) {
   if (n < 3 || n > 14) return [];
   const candidates = [];
   const maxLen = Math.min(9, n);
-  function gen(start, mask, chosen) {
+  function gen(start, mask, chosen, idxs) {
     if (chosen.length >= 3 && chosen.length <= maxLen) {
       if (cekMeldLokal(chosen)) {
         const isSeri = isSeriLokal(chosen);
-        const weight = isSeri
+        let adjCount = 0;
+        for (let k = 1; k < idxs.length; k++) {
+          if (idxs[k] === idxs[k - 1] + 1) adjCount++;
+        }
+        const isContiguous = adjCount === idxs.length - 1;
+        const posBonus = (isContiguous ? 500 : 0) + adjCount * 20;
+        const weight = (isSeri
           ? 100000 + chosen.length * 2000
-          : 200 + chosen.length * 30;
+          : 200 + chosen.length * 30) + posBonus;
         candidates.push({ mask, cards: [...chosen], isSeri, weight });
       }
     }
     if (chosen.length === maxLen) return;
     for (let i = start; i < n; i++) {
       chosen.push(cards[i]);
-      gen(i + 1, mask | (1 << i), chosen);
+      idxs.push(i);
+      gen(i + 1, mask | (1 << i), chosen, idxs);
+      idxs.pop();
       chosen.pop();
     }
   }
-  gen(0, 0, []);
+  gen(0, 0, [], []);
 
   const memo = new Map();
   function solve(usedMask) {
@@ -3240,6 +3257,18 @@ function render() {
   const normMid = Math.max(1, mid);
 
   if (dragId && (S.phase !== 'play' || isOverflow || !S.hand.some(c => c.id === dragId))) resetAllDragState();
+  const prevVisibleRects = new Map();
+  if (!dragId && S.phase === 'play' && !hideAllHandsForDeal) {
+    tanganEl.querySelectorAll('.card[data-id]').forEach((el) => {
+      if (!el.classList.contains('sedang-terbang')) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0) prevVisibleRects.set(el.dataset.id, r);
+      }
+    });
+  }
+  const hadPrevHand = window._prevRenderedHandCount > 0;
+  window._prevRenderedHandCount = handSorted.length;
+
   tanganEl.innerHTML = handSorted.map((c, i) => {
     const offset = i - mid;
     const rot = (offset * rotStep).toFixed(2);
@@ -3247,10 +3276,38 @@ function render() {
     let gCls = (!isOverflow && grupTags[i] >= 0) ? `grup-${grupTags[i]} ` : '';
     if (!isOverflow && grupTags[i] === -1 && nearIdx.has(i)) gCls += 'grup-tunggu ';
     if (!isOverflow && cekihCandSet.has(c.id)) gCls += 'cekih-buang-kandidat ';
-    const flyCls = (hideAllHandsForDeal || hiddenHandIds.has(c.id)) ? 'sedang-terbang ' : '';
+    const isHiddenFly = hideAllHandsForDeal || hiddenHandIds.has(c.id);
+    const flyCls = isHiddenFly ? 'sedang-terbang ' : '';
+    const baruCls = (!isHiddenFly && !dragId && hadPrevHand && prevVisibleRects.size > 0 && !prevVisibleRects.has(c.id)) ? 'baru-masuk ' : '';
     const dragCls = (dragId === c.id && !isOverflow) ? 'dragging ' : '';
-    return face(c, flyCls + dragCls + gCls + (sel.has(c.id) ? 'pilih ' : '') + (!isOverflow && gaps.has(i) ? 'gap' : ''), `${isOverflow ? '' : 'draggable="true" '}style="--rot:${rot}deg;--arc:${arc}px;z-index:${i + 1}"`);
+    return face(c, flyCls + baruCls + dragCls + gCls + (sel.has(c.id) ? 'pilih ' : '') + (!isOverflow && gaps.has(i) ? 'gap' : ''), `${isOverflow ? '' : 'draggable="true" '}style="--rot:${rot}deg;--arc:${arc}px;z-index:${i + 1}"`);
   }).join('');
+
+  if (prevVisibleRects.size > 0 && !dragId && S.phase === 'play' && !hideAllHandsForDeal) {
+    const flipEls = [];
+    tanganEl.querySelectorAll('.card[data-id]').forEach((el) => {
+      if (el.classList.contains('sedang-terbang') || el.classList.contains('baru-masuk')) return;
+      const oldR = prevVisibleRects.get(el.dataset.id);
+      if (!oldR) return;
+      const newR = el.getBoundingClientRect();
+      const dx = oldR.left - newR.left;
+      const dy = oldR.top - newR.top;
+      if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(var(--rot, 0deg)) translateY(var(--arc, 0px))`;
+        flipEls.push(el);
+      }
+    });
+    if (flipEls.length) {
+      void tanganEl.offsetWidth;
+      requestAnimationFrame(() => {
+        for (const el of flipEls) {
+          el.style.transition = '';
+          el.style.transform = '';
+        }
+      });
+    }
+  }
 
   const purpleSet = new Set(S.purpleIds || []);
 
