@@ -2463,7 +2463,9 @@ const RTC_CFG = {
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun3.l.google.com:19302' }
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
   ],
   iceCandidatePoolSize: 4
 };
@@ -2597,11 +2599,12 @@ function updateMicButtonUI() {
   const btn = $('bMic');
   if (!btn) return;
   const hasHumanPeers = getAllHumanRtcTargets().length > 0;
+  const micAllowed = S.phase === 'lobby' || hasHumanPeers;
   btn.disabled = !ws || !S.players.length;
-  btn.style.opacity = hasHumanPeers ? '' : '0.55';
+  btn.style.opacity = micAllowed ? '' : '0.55';
   btn.classList.toggle('mic-on', micActive);
   btn.textContent = micActive ? '🎤 Mic ON' : '🎤 Mic';
-  btn.title = hasHumanPeers ? 'Nyalakan/Matikan Mikrofon' : 'Mic aktif saat ada teman manusia di meja online';
+  btn.title = micAllowed ? 'Nyalakan/Matikan Mikrofon' : 'Mic aktif saat ada teman manusia di meja online';
 }
 
 function destroyRtcPeer(key) {
@@ -2613,6 +2616,41 @@ function destroyRtcPeer(key) {
   if (entry.audioEl) entry.audioEl.remove();
   speakingPeers.delete(key);
   rtcPeers.delete(key);
+}
+
+async function runRtcNegotiation(peerKey, entry) {
+  const pc = entry.pc;
+  if (entry.makingOffer || pc.signalingState !== 'stable') {
+    entry.pendingNegotiation = true;
+    return;
+  }
+  try {
+    entry.makingOffer = true;
+    entry.pendingNegotiation = false;
+    await pc.setLocalDescription();
+    kirim({ t: 'rtc_signal', target: peerKey, data: { description: pc.localDescription } });
+  } catch (e) {
+    console.warn('RTC negotiation error:', e);
+  } finally {
+    entry.makingOffer = false;
+  }
+}
+
+function attachLocalTracksToPeer(entry) {
+  if (!micActive || !localMicStream) return;
+  const pc = entry.pc;
+  const senders = pc.getSenders();
+  for (const track of localMicStream.getAudioTracks()) {
+    if (track.readyState !== 'live') continue;
+    const sameSender = senders.find(s => s.track === track);
+    if (sameSender) continue;
+    const audioSender = senders.find(s => s.track && s.track.kind === 'audio');
+    if (audioSender) {
+      audioSender.replaceTrack(track).catch(() => {});
+    } else {
+      pc.addTrack(track, localMicStream);
+    }
+  }
 }
 
 function syncRtcPeers() {
@@ -2630,26 +2668,21 @@ function syncRtcPeers() {
   if (micActive && localMicStream) {
     activeTargets.forEach((t) => {
       const entry = getOrCreatePeer(t.key, t.rtcEpoch);
-      const senders = entry.pc.getSenders();
-      for (const track of localMicStream.getTracks()) {
-        if (!senders.some(s => s.track === track)) {
-          entry.pc.addTrack(track, localMicStream);
-        }
-      }
+      attachLocalTracksToPeer(entry);
     });
   }
-  // Jika ada peer yang sedang Mic ON tetapi kita belum punya koneksi / audio belum masuk, minta offer ulang
+  // Jika ada peer yang sedang Mic ON tetapi audio belum masuk setelah jeda negosiasi awal, minta offer ulang
+  const now = Date.now();
+  if (!window._lastNeedOfferAt) window._lastNeedOfferAt = {};
   activeTargets.forEach((t) => {
     if (!t.micOn) return;
     const entry = rtcPeers.get(t.key);
-    const needFresh = !entry || !entry.audioEl || !entry.audioEl.srcObject || entry.pc.connectionState === 'disconnected';
-    if (needFresh) {
-      const now = Date.now();
-      if (!window._lastNeedOfferAt) window._lastNeedOfferAt = {};
-      if (now - (window._lastNeedOfferAt[t.key] || 0) > 4000) {
-        window._lastNeedOfferAt[t.key] = now;
-        kirim({ t: 'rtc_signal', target: t.key, data: { needOffer: true } });
-      }
+    if (entry && now - entry.createdAt < 4000) return;
+    const hasAudio = !!(entry && entry.audioEl && entry.audioEl.srcObject && entry.audioEl.srcObject.getAudioTracks().some(tr => tr.readyState === 'live'));
+    const needFresh = !entry || !hasAudio || entry.pc.connectionState === 'disconnected';
+    if (needFresh && now - (window._lastNeedOfferAt[t.key] || 0) > 6000) {
+      window._lastNeedOfferAt[t.key] = now;
+      kirim({ t: 'rtc_signal', target: t.key, data: { needOffer: true } });
     }
   });
 }
@@ -2678,7 +2711,10 @@ document.addEventListener('visibilitychange', () => {
 function getOrCreatePeer(peerKey, rtcEpoch = 1) {
   if (rtcPeers.has(peerKey)) return rtcPeers.get(peerKey);
   const pc = new RTCPeerConnection(RTC_CFG);
-  const entry = { pc, makingOffer: false, ignoreOffer: false, audioEl: null, pendingCandidates: [], rtcEpoch, iceRetryTimer: null };
+  const entry = {
+    pc, makingOffer: false, ignoreOffer: false, pendingNegotiation: false,
+    audioEl: null, pendingCandidates: [], rtcEpoch, iceRetryTimer: null, createdAt: Date.now()
+  };
   rtcPeers.set(peerKey, entry);
 
   pc.onicecandidate = ({ candidate }) => {
@@ -2686,16 +2722,7 @@ function getOrCreatePeer(peerKey, rtcEpoch = 1) {
   };
 
   pc.onnegotiationneeded = async () => {
-    if (pc.signalingState !== 'stable') return;
-    try {
-      entry.makingOffer = true;
-      await pc.setLocalDescription();
-      kirim({ t: 'rtc_signal', target: peerKey, data: { description: pc.localDescription } });
-    } catch (e) {
-      console.warn('RTC negotiation error:', e);
-    } finally {
-      entry.makingOffer = false;
-    }
+    await runRtcNegotiation(peerKey, entry);
   };
 
   pc.ontrack = ({ track, streams }) => {
@@ -2711,7 +2738,13 @@ function getOrCreatePeer(peerKey, rtcEpoch = 1) {
     if (stream) {
       entry.audioEl.srcObject = stream;
       entry.audioEl.muted = mutedPeers.has(peerKey);
-      entry.audioEl.play().catch(() => {});
+      entry.audioEl.play().catch(() => {
+        if (!window._audioUnlockPrompted) {
+          window._audioUnlockPrompted = true;
+          pesan('Ketuk layar sekali agar suara pemain lain terdengar.', true);
+        }
+      });
+      if (track) track.onunmute = () => { resumeAllRtcAudio(); };
       if (!entry.analyser) {
         const res = attachAnalyserToStream(stream);
         if (res) { entry.source = res.source; entry.analyser = res.analyser; }
@@ -2747,12 +2780,7 @@ function getOrCreatePeer(peerKey, rtcEpoch = 1) {
     }
   };
 
-  if (localMicStream) {
-    for (const track of localMicStream.getTracks()) {
-      pc.addTrack(track, localMicStream);
-    }
-  }
-
+  attachLocalTracksToPeer(entry);
   return entry;
 }
 
@@ -2762,9 +2790,19 @@ async function handleRtcSignal(fromKey, data) {
   if (!key || key === myKey || !data) return;
   if (data.needOffer) {
     if (micActive && localMicStream) {
-      destroyRtcPeer(key);
       const tgt = getAllHumanRtcTargets().find(t => t.key === key);
-      getOrCreatePeer(key, tgt ? tgt.rtcEpoch : 1);
+      const existing = rtcPeers.get(key);
+      if (!existing || existing.pc.connectionState === 'failed' || existing.pc.connectionState === 'disconnected' || existing.pc.connectionState === 'closed') {
+        destroyRtcPeer(key);
+        getOrCreatePeer(key, tgt ? tgt.rtcEpoch : 1);
+      } else {
+        attachLocalTracksToPeer(existing);
+        if (existing.pc.signalingState === 'stable') {
+          runRtcNegotiation(key, existing);
+        } else {
+          existing.pendingNegotiation = true;
+        }
+      }
     }
     return;
   }
@@ -2790,6 +2828,9 @@ async function handleRtcSignal(fromKey, data) {
         await pc.setLocalDescription();
         kirim({ t: 'rtc_signal', target: key, data: { description: pc.localDescription } });
       }
+      if (entry.pendingNegotiation && pc.signalingState === 'stable') {
+        runRtcNegotiation(key, entry);
+      }
     } else if (data.candidate) {
       if (!pc.remoteDescription || !pc.remoteDescription.type) {
         entry.pendingCandidates.push(data.candidate);
@@ -2809,14 +2850,18 @@ async function handleRtcSignal(fromKey, data) {
 async function toggleMic() {
   if (!ws || !S.players.length) return;
   const hasHumanPeers = getAllHumanRtcTargets().length > 0;
-  if (!hasHumanPeers) return pesan('Mic hanya tersedia saat ada pemain manusia lain di meja.');
+  if (S.phase !== 'lobby' && !hasHumanPeers) return pesan('Mic hanya tersedia saat ada pemain manusia lain di meja.');
 
   if (!micActive) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return pesan('Mikrofon membutuhkan koneksi HTTPS atau localhost.');
     }
     try {
-      if (!localMicStream) {
+      const hasLiveTrack = !!(localMicStream && localMicStream.getAudioTracks().some(t => t.readyState === 'live'));
+      if (!hasLiveTrack) {
+        if (localMicStream) {
+          try { localMicStream.getTracks().forEach(t => t.stop()); } catch {}
+        }
         localMicStream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
@@ -3826,7 +3871,12 @@ function renderAvatarRing(initial, palColor, isTurn, isSpeaking, avatarUrl = '')
 }
 
 function kursi(p, i, isTurn, selectedCard, myMelds) {
-  if (!p) return '<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kursi kosong</div><div class="cards-pill">Menunggu</div>';
+  if (!p) {
+    if (S.phase === 'lobby' && !S.isSpectator) {
+      return `<div class="seat-profile-hit" data-pick-seat="${i}" title="Klik untuk duduk di P${i + 1}" style="display:flex;flex-direction:column;align-items:center;gap:2px"><div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">P${i + 1} Kosong</div><div class="cards-pill">Klik Duduk</div></div>`;
+    }
+    return '<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kursi kosong</div><div class="cards-pill">Menunggu</div>';
+  }
   const isMuted = mutedPeers.has(`p_${i}`);
   const micBadge = !p.isBot && p.micOn
     ? `<button type="button" class="mic-badge ${isMuted ? 'muted' : ''}" data-mute-peer="${i}" title="${isMuted ? 'Klik untuk buka suara' : 'Klik untuk bisukan pemain ini'}">${isMuted ? '🔇' : '🎤'}</button>`
@@ -4674,9 +4724,9 @@ $('pusat').addEventListener('click', (e) => {
   if (e.target.closest('#bSiapLobby')) { bunyi('klik'); return kirim({ t:'ready' }); }
   if (e.target.closest('#bIsi')) { bunyi('klik'); return kirim({ t:'fill' }); }
   const kickBtn = e.target.closest('[data-kick-bot]');
-  if (kickBtn) { bunyi('klik'); return kirim({ t:'kick_bot', seat: +kickBtn.dataset.kickBot }); }
+  if (kickBtn) { e.stopPropagation(); bunyi('klik'); return kirim({ t:'kick_bot', seat: +kickBtn.dataset.kickBot }); }
   const pickBtn = e.target.closest('[data-pick-seat]');
-  if (pickBtn) { bunyi('klik'); return kirim({ t:'pick_seat', seat: +pickBtn.dataset.pickSeat }); }
+  if (pickBtn) { e.stopPropagation(); bunyi('klik'); return kirim({ t:'pick_seat', seat: +pickBtn.dataset.pickSeat }); }
   if (e.target.closest('.tumpuk')) { tarikDariDeck(); return; }
   const b = e.target.closest('.card'); if (!b || b.closest('.kartu-mati-box')) return;
 
@@ -4714,6 +4764,11 @@ $('felt').addEventListener('click', (e) => {
   if (insBtn) {
     bunyi('klik');
     return bukaInspekPemain(+insBtn.dataset.inspekSeat);
+  }
+  const pickSeatEl = e.target.closest('[data-pick-seat]');
+  if (pickSeatEl && S.phase === 'lobby' && !S.isSpectator) {
+    bunyi('klik');
+    return kirim({ t: 'pick_seat', seat: +pickSeatEl.dataset.pickSeat });
   }
   const profEl = e.target.closest('[data-profile-seat]');
   if (profEl) {
