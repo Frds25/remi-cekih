@@ -58,7 +58,7 @@
   #app {
     width: 100%; max-width: 1360px; height: 100%;
     margin: 0 auto;
-    padding: clamp(4px, 0.8vh, 8px) clamp(6px, 1.2vw, 14px);
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     display: flex; flex-direction: column; justify-content: space-between;
     gap: clamp(4px, 0.55vh, 6px);
     position: relative; z-index: 1; overflow: hidden;
@@ -211,7 +211,7 @@
     box-shadow: 0 4px 12px rgba(0,0,0,0.28);
     transition: border-color .2s ease, background .2s ease;
   }
-  .seat-ident { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .seat-ident { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; overflow: hidden; }
   #seat2 .seat-ident { flex-direction: row; gap: 6px; }
   .seat.giliran, #saya.giliran {
     border-color: var(--accent-bright);
@@ -326,7 +326,7 @@
 
   /* Tengah Meja */
   #pusat {
-    grid-area: pusat; position: relative; z-index: 2; min-width: 0; min-height: 0; overflow: hidden;
+    grid-area: pusat; position: relative; z-index: 2; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: clamp(4px, 0.65vh, 7px); text-align: center;
   }
@@ -416,7 +416,7 @@
     background: rgba(17, 21, 26, 0.65); border: 1px solid rgba(255,255,255,0.08);
   }
   .saya-top-bar { display: flex; align-items: center; justify-content: center; gap: 8px 12px; flex-wrap: wrap; width: 100%; min-width: 0; }
-  .saya-kepala { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+  .saya-kepala { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; flex: 1 1 auto; min-width: 0; max-width: 100%; }
   #melds { min-height: 0; max-height: calc(var(--mw)*2.9); flex-wrap: wrap; justify-content: center; overflow-y: auto; scrollbar-width: thin; }
   #tangan {
     --overlap: calc(var(--cw) * -0.32);
@@ -751,32 +751,36 @@
     .sep { display: none; }
     #skor { display: none; }
     #app {
-      padding: max(4px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
-      gap: 4px;
+      padding: max(4px, env(safe-area-inset-top)) 5px max(5px, env(safe-area-inset-bottom));
+      gap: 3px;
     }
-    header { padding: 6px 8px; gap: 5px 6px; border-radius: 8px; flex-wrap: wrap; }
+    header { padding: 4px 8px; gap: 4px 6px; border-radius: 8px; flex-wrap: wrap; }
     .brand { order: 1; }
     .kanan-atas { order: 2; margin-left: auto; }
-    #log { order: 3; flex: 1 0 100%; font-size: .72rem; padding: 4px 8px; -webkit-line-clamp: 2; }
-    h1 { font-size: .92rem; }
+    #log { order: 3; flex: 1 0 100%; font-size: .7rem; padding: 3px 7px; -webkit-line-clamp: 1; }
+    h1 { font-size: .9rem; }
+    #bBantuan, #bKeluar { height: 26px; font-size: .72rem; }
+    #bBantuan { width: 26px; }
 
     /* Lobby mobile portrait */
     .lobby-nav {
       padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-      gap: 8px;
+      gap: 6px;
     }
     .lobby-brand-text span { display: none; }
-    .lobby-brand-text b { font-size: .95rem; }
-    .lobby-logo { width: 30px; height: 30px; font-size: .92rem; }
-    .lobby-nav-actions { gap: 5px; }
-    .lobby-top-btn { padding: 6px 9px; font-size: .72rem; }
-    .lobby-main { padding: 12px 12px max(24px, env(safe-area-inset-bottom)); gap: 12px; }
+    .lobby-brand-text b { font-size: .92rem; }
+    .lobby-logo { width: 28px; height: 28px; font-size: .88rem; }
+    .lobby-nav-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .lobby-top-btn { padding: 5px 8px; font-size: .7rem; }
+    .lobby-main { padding: 10px 10px max(22px, env(safe-area-inset-bottom)); gap: 10px; }
     .settings-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .lobby-placard { padding: 10px 10px; gap: 6px; }
+    .kode { font-size: 1.15rem; padding: 4px 12px; }
 
     /* Meja Portrait: 3 lawan sejajar sama tinggi di atas */
     #felt {
-      padding: 6px;
-      gap: 5px 4px;
+      padding: 5px;
+      gap: 4px;
       border-width: 3px;
       border-radius: 12px;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -789,80 +793,161 @@
     #seat1, #seat2, #seat3 {
       align-self: stretch; justify-self: stretch;
       flex-direction: column; flex-wrap: nowrap; justify-content: flex-start;
-      padding: 5px 4px; gap: 3px; border-radius: 8px;
+      padding: 4px 3px; gap: 2px; border-radius: 8px;
     }
-    #seat2 .seat-ident { flex-direction: column; gap: 2px; }
+    #seat2 .seat-ident { flex-direction: column; gap: 1px; }
     .seat-ident { width: 100%; }
-    .avatar { width: 20px; height: 20px; font-size: .68rem; }
-    .nama { font-size: .66rem; }
-    .skor { font-size: .6rem; padding: 1px 5px; }
-    .kipas { min-height: 18px; }
-    .kipas .mb { width: 13px; height: 19px; }
-    .kipas .mb + .mb { margin-left: -8px; }
+    .avatar { width: 18px; height: 18px; font-size: .64rem; }
+    .nama { font-size: .64rem; max-width: 100%; }
+    .skor { font-size: .58rem; padding: 1px 4px; }
+    .kipas { min-height: 16px; }
+    .kipas .mb { width: 12px; height: 17px; }
+    .kipas .mb + .mb { margin-left: -7px; }
     .meld-row {
-      width: 100%; max-height: 34px; gap: 3px;
+      width: 100%; max-height: 30px; gap: 3px;
       flex-wrap: nowrap; justify-content: flex-start;
       overflow-x: auto; overflow-y: hidden;
     }
-    .meld-row .card.mini { width: 21px; height: 30px; }
+    .meld-row .card.mini { width: 19px; height: 27px; }
     .meld-row .grup .card + .card { margin-left: -6px; }
 
     /* Pusat: Buangan di atas, Kartu Mati (kiri) + Deck (kanan) rapi sejajar */
-    #pusat { gap: 5px; justify-content: space-between; }
-    .ular-wrap { padding: 4px 5px; width: 100%; }
-    .ular-history-bar { padding: 2px 5px; margin-bottom: 3px; }
-    .ular-history-cards .card { width: 22px; height: 31px; }
-    .ular-history-cards .card + .card { margin-left: -8px; }
+    #pusat { gap: 4px; justify-content: flex-start; }
+    .ular-wrap { padding: 3px 4px; width: 100%; }
+    .ular-head { margin-bottom: 2px; }
+    .ular-history-bar { padding: 2px 4px; margin-bottom: 2px; }
+    .ular-history-cards .card { width: 20px; height: 28px; }
+    .ular-history-cards .card + .card { margin-left: -7px; }
+    .ular { padding: 3px 2px 2px; min-height: 0; }
     .deckrow {
       width: 100%;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 8px;
+      gap: 6px;
       margin-top: 0;
     }
-    .kartu-mati-box { flex: 1 1 auto; align-items: flex-start; padding: 3px 6px; border-radius: 7px; }
-    .kartu-mati-header { font-size: .56rem; }
-    .kartu-mati-row { min-height: 28px; width: 100%; }
-    .kartu-mati-row .card.mini { width: 20px; height: 28px; }
-    .tumpuk { width: 38px; height: 50px; margin-bottom: 10px; flex: 0 0 auto; }
-    .tumpuk .mb { width: 34px; height: 46px; }
-    .tumpuk b { font-size: .56rem; bottom: -12px; padding: 1px 4px; }
+    .kartu-mati-box { flex: 1 1 auto; align-items: flex-start; padding: 2px 5px; border-radius: 6px; }
+    .kartu-mati-header { font-size: .52rem; }
+    .kartu-mati-row { min-height: 25px; width: 100%; }
+    .kartu-mati-row .card.mini { width: 18px; height: 25px; }
+    .tumpuk { width: 34px; height: 45px; margin-bottom: 9px; flex: 0 0 auto; }
+    .tumpuk .mb { width: 30px; height: 42px; }
+    .tumpuk b { font-size: .52rem; bottom: -11px; padding: 0 4px; }
 
-    /* Area Pemain & Grid Aksi 3x3 yang simetris */
+    /* Area Pemain & Grid Aksi 3x3 yang padat tanpa terpotong */
     .saya-kepala .avatar { display: none; }
-    #saya { padding: 5px 6px; border-radius: 10px; gap: 3px; overflow: visible; }
-    .saya-top-bar { gap: 4px 6px; }
-    #melds { max-height: 36px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; width: 100%; }
-    #tangan { padding: 10px 4px 3px; min-height: calc(var(--hcw)*1.42 + 14px); }
+    #saya { padding: 4px 5px; border-radius: 9px; gap: 2px; overflow: visible; }
+    #sayaInfo .nama { font-size: .68rem; white-space: normal; line-height: 1.2; text-align: center; }
+    .saya-top-bar { gap: 3px 5px; }
+    #melds { max-height: 30px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; width: 100%; }
+    #tangan { padding: 8px 6px 2px; min-height: calc(var(--hcw)*1.42 + 12px); }
     #aksi {
       width: 100%;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 5px;
-      padding: 6px;
-      border-radius: 10px;
+      gap: 4px;
+      padding: 4px 5px;
+      border-radius: 9px;
     }
     .btn {
       width: 100%;
-      padding: 6px 4px;
-      font-size: .74rem;
-      min-height: 35px;
-      border-radius: 7px;
+      padding: 4px 3px;
+      font-size: .72rem;
+      min-height: 30px;
+      border-radius: 6px;
       text-align: center;
     }
-    .btn.util { padding: 5px 4px; font-size: .7rem; min-height: 31px; }
-    #petunjuk { font-size: .68rem; white-space: nowrap; text-overflow: ellipsis; }
+    .btn.util { padding: 3px 3px; font-size: .67rem; min-height: 26px; }
+    #petunjuk { font-size: .65rem; white-space: nowrap; text-overflow: ellipsis; }
   }
 
-  @media (max-height: 480px) {
+  @media (max-height: 520px) and (orientation: landscape), (max-height: 460px) {
     .brand-sub, #skor, #petunjuk { display: none; }
-    header { padding: 3px 10px; }
-    #felt { border-width: 3px; border-radius: 14px; padding: 4px 8px; gap: 3px 6px; }
-    .seat { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 3px 6px; gap: 4px; }
-    .seat .avatar { width: 22px; height: 22px; font-size: .75rem; }
+    .sep { display: none; }
+    #app {
+      padding: max(2px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      gap: 2px;
+    }
+    header { padding: 3px 8px; gap: 6px; border-radius: 8px; flex-wrap: nowrap; }
+    .brand { order: 0; }
+    .brand-emblem { width: 22px; height: 22px; font-size: .8rem; }
+    h1 { font-size: .86rem; }
+    #log { order: 0; flex: 1 1 auto; font-size: .68rem; padding: 2px 8px; -webkit-line-clamp: 1; }
+    .kanan-atas { order: 0; }
+    #waktu { font-size: .68rem; padding: 2px 7px; min-width: 48px; }
+    #bBantuan, #bKeluar { height: 24px; font-size: .68rem; }
+    #bBantuan { width: 24px; }
+
+    #felt {
+      border-width: 3px; border-radius: 12px;
+      padding: 4px 6px; gap: 3px 5px;
+      grid-template-columns: minmax(86px, 0.68fr) minmax(0, 3.2fr) minmax(86px, 0.68fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        ". atas ."
+        "kiri pusat kanan"
+        "saya saya saya";
+    }
+    .seat {
+      flex-direction: column; flex-wrap: nowrap; justify-content: center;
+      padding: 3px 5px; gap: 2px; border-radius: 8px;
+    }
+    #seat2 {
+      flex-direction: row; flex-wrap: nowrap; padding: 2px 8px; gap: 6px;
+    }
+    #seat2 .seat-ident { flex-direction: row; gap: 5px; }
+    .seat .avatar { width: 19px; height: 19px; font-size: .65rem; }
+    .seat .nama { font-size: .64rem; }
+    .seat .skor { font-size: .58rem; padding: 0 5px; }
     .seat .kipas { display: none; }
-    #tangan { padding-top: 8px; padding-bottom: 2px; }
-    #aksi { padding: 3px 8px; border-radius: 8px; }
+    .meld-row { max-height: 32px; gap: 3px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    .meld-row .card.mini { width: 20px; height: 28px; }
+
+    /* Pusat landscape: Buangan & Deck/Kartu Mati sejajar kiri-kanan agar hemat tinggi */
+    #pusat {
+      flex-direction: row; align-items: stretch; justify-content: center;
+      gap: 6px; overflow: hidden;
+    }
+    .ular-wrap {
+      order: 1; flex: 1 1 auto; min-width: 0; height: 100%;
+      padding: 3px 5px;
+    }
+    .ular-head { margin-bottom: 2px; }
+    .ular-history-bar { padding: 1px 4px; margin-bottom: 2px; }
+    .ular-history-cards .card { width: 18px; height: 26px; }
+    .ular { padding: 2px; min-height: 0; }
+    .deckrow {
+      order: 2; align-self: center;
+      flex-direction: column; justify-content: center; align-items: center;
+      gap: 4px; width: auto; max-width: 112px; margin-top: 0; flex: 0 0 auto;
+    }
+    .tumpuk { width: 32px; height: 42px; margin-bottom: 10px; }
+    .tumpuk .mb { width: 28px; height: 39px; }
+    .tumpuk b { font-size: .52rem; bottom: -11px; padding: 0 4px; }
+    .kartu-mati-box { padding: 2px 5px; max-width: 110px; }
+    .kartu-mati-header { font-size: .5rem; }
+    .kartu-mati-row { min-height: 24px; }
+    .kartu-mati-row .card.mini { width: 17px; height: 24px; }
+
+    /* Area Pemain & Aksi 1 baris di landscape */
+    .saya-kepala .avatar { display: none; }
+    #saya { padding: 3px 6px; gap: 2px; border-radius: 8px; }
+    .saya-top-bar { gap: 4px 8px; flex-wrap: nowrap; overflow-x: auto; justify-content: center; }
+    #sayaInfo { flex-wrap: nowrap; }
+    #sayaInfo .nama { font-size: .68rem; white-space: nowrap; }
+    #melds { max-height: 28px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    #tangan { padding: 6px 6px 2px; min-height: 0; }
+    #tangan .card.pilih { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 10px)) scale(1.03); }
+
+    #aksi {
+      display: flex; flex-wrap: nowrap; justify-content: flex-start;
+      overflow-x: auto; scrollbar-width: none;
+      width: fit-content; max-width: 100%;
+      padding: 3px 6px; gap: 4px; border-radius: 8px;
+    }
+    #aksi::-webkit-scrollbar { display: none; }
+    .btn { width: auto; padding: 4px 9px; font-size: .72rem; min-height: 27px; border-radius: 6px; flex: 0 0 auto; }
+    .btn.util { padding: 3px 7px; font-size: .68rem; min-height: 25px; }
   }
 
   /* Splash Screen (Web Open & Room Entry) */
@@ -1115,13 +1200,16 @@ function syncViewportScale() {
   const vh = window.innerHeight || 768;
   const key = vw + 'x' + vh;
   if (key === _lastScaleKey && _cachedScale) return _cachedScale;
-  const isPortraitMobile = vw <= 640 && vh > 480;
-  const byW = vw * (isPortraitMobile ? 0.155 : (vw < 520 ? 0.105 : 0.056));
-  const byH = vh * (isPortraitMobile ? 0.092 : (vh < 500 ? 0.082 : 0.078));
-  const minCw = isPortraitMobile ? 52 : 34;
+  const isLandscapeMobile = vh <= 520 && vw > vh;
+  const isPortraitMobile = vw <= 640 && vh > 520;
+  const byW = vw * (isPortraitMobile ? 0.135 : (vw < 520 ? 0.105 : 0.056));
+  const byH = vh * (isPortraitMobile ? 0.074 : (isLandscapeMobile ? 0.088 : 0.078));
+  const minCw = isPortraitMobile ? 36 : (isLandscapeMobile ? 28 : 34);
   const cw = Math.max(minCw, Math.min(72, Math.min(byW, byH)));
-  const hcw = isPortraitMobile ? Math.max(48, Math.min(60, Math.round(vw * 0.145))) : cw;
-  const mw = Math.max(isPortraitMobile ? 34 : 23, Math.round(cw * 0.62));
+  const hcw = isPortraitMobile
+    ? Math.max(38, Math.min(54, Math.min(Math.round(vw * 0.13), Math.round(vh * 0.068))))
+    : (isLandscapeMobile ? Math.max(30, Math.min(44, Math.round(vh * 0.095))) : cw);
+  const mw = Math.max(isPortraitMobile ? 26 : (isLandscapeMobile ? 20 : 23), Math.round(cw * 0.62));
   setCssVarIfChanged('--cw', cw.toFixed(1) + 'px');
   setCssVarIfChanged('--hcw', hcw.toFixed(1) + 'px');
   setCssVarIfChanged('--mw', mw + 'px');
@@ -2707,7 +2795,7 @@ function render() {
 
   const tanganEl = $('tangan');
   const rawTanganW = tanganEl.clientWidth || ($('saya').clientWidth ? $('saya').clientWidth - 14 : 0) || (vw - 34);
-  const rotMargin = vw <= 640 ? 28 : 24;
+  const rotMargin = vw <= 640 ? 34 : 24;
   const handBoxW = Math.max(180, rawTanganW - rotMargin);
   const gapPx = vw < 520 ? 5 : 10;
   const gapCount = isOverflow ? 0 : gaps.size;
@@ -2716,10 +2804,10 @@ function render() {
   const nHand = handSorted.length;
   if (nHand > 1) {
     // Jika kartu banyak sehingga step terlalu sempit, kecilkan hcw secara dinamis agar tetap muat rapi
-    const minComfortStep = vw <= 640 ? 24 : 26;
+    const minComfortStep = vw <= 640 ? 20 : 26;
     const maxCardForAll = Math.floor((handBoxW - gapCount * gapPx - (nHand - 1) * minComfortStep));
     if (maxCardForAll < actualHcw) {
-      actualHcw = Math.max(38, maxCardForAll);
+      actualHcw = Math.max(34, maxCardForAll);
     }
   }
   setCssVarIfChanged('--hcw', actualHcw.toFixed(1) + 'px');
@@ -2789,11 +2877,12 @@ function render() {
       </div>` : ''}
     </div>`;
   } else {
+    const isLsMob = vh <= 520 && vw > vh;
     const L = S.discard.length, idx = depth ? L - depth : L;
     const pusatEl = $('pusat');
     const pusatW = pusatEl.clientWidth || (vw <= 640 ? vw - 24 : vw * 0.62);
     const pusatH = pusatEl.clientHeight || (vh * 0.36);
-    const W = Math.max(150, pusatW - 20);
+    const W = Math.max(140, pusatW - (isLsMob ? 124 : 20));
 
     // Selalu tampilkan maksimal 7 kartu aktif di .ular agar ukuran kartu 100% konsisten dari awal hingga akhir ronde;
     // kartu buangan yang lebih lama otomatis masuk ke bar Riwayat di atasnya.
@@ -2818,16 +2907,16 @@ function render() {
         </div>`
       : '';
 
-    const deckH = (document.querySelector('#pusat .deckrow')?.offsetHeight || (vw <= 640 ? 58 : 72));
+    const deckH = isLsMob ? 0 : (document.querySelector('#pusat .deckrow')?.offsetHeight || (vw <= 640 ? 58 : 72));
     const headH = 24;
     const histH = historyCards.length ? (mw * 0.92 * 1.42 + 14) : 0;
-    const availH = Math.max(64, pusatH - deckH - headH - histH - 22);
+    const availH = Math.max(50, pusatH - deckH - headH - histH - 26);
 
     // Ukuran kartu buangan konsisten (berdasarkan ruang meja, bukan berubah-ubah tiap 1 kartu masuk)
     const maxDwByHeight = Math.floor((availH - 12) / 1.42);
     const maxDwByWidth = Math.floor((W - 6 * 18) / 1.1);
-    const targetDw = vw <= 640 ? Math.min(54, maxDwByHeight) : Math.min(cw * 0.92, maxDwByHeight);
-    const dw = Math.max(34, Math.min(targetDw, maxDwByWidth > 34 ? targetDw : 48));
+    const targetDw = vw <= 640 ? Math.min(48, maxDwByHeight) : Math.min(cw * 0.92, maxDwByHeight);
+    const dw = Math.max(30, Math.min(targetDw, maxDwByWidth > 30 ? targetDw : 44));
     setCssVarIfChanged('--dw', dw.toFixed(1) + 'px');
 
     let dOverlap = 4;
