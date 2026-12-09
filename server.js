@@ -83,6 +83,7 @@ function createPlayer(ws, name, isBot = false) {
     cekih: false,
     deadPenalty: 0,
     micOn: false,
+    rtcEpoch: 1,
     ready: !!isBot,
     isBot
   };
@@ -148,6 +149,7 @@ function buildPublicPlayersView(room, revealAll) {
     cekih: pl.cekih,
     deadPenalty: pl.deadPenalty || 0,
     micOn: !!pl.micOn,
+    rtcEpoch: pl.rtcEpoch || 1,
     ready: !!pl.ready,
     isBot: pl.isBot,
     openHand: revealAll ? pl.hand : null
@@ -420,6 +422,7 @@ function processPendingBotTakeovers(room) {
     bp.ws = sp.ws;
     bp.isBot = false;
     bp.disconnected = false;
+    bp.rtcEpoch = (bp.rtcEpoch || 1) + 1;
     bp.micOn = !!sp.micOn;
     bp.name = sp.name;
     bp.originalName = sp.name;
@@ -971,6 +974,7 @@ function handleMessage(ws, raw) {
     target.ws = ws;
     target.isBot = false;
     target.disconnected = false;
+    target.rtcEpoch = (target.rtcEpoch || 1) + 1;
     target.name = target.originalName;
     ws._room = room;
     ws._player = target;
@@ -1046,6 +1050,7 @@ function handleMessage(ws, raw) {
     bp.ws = ws;
     bp.isBot = false;
     bp.disconnected = false;
+    bp.rtcEpoch = (bp.rtcEpoch || 1) + 1;
     bp.name = name;
     bp.originalName = name;
     bp.token = crypto.randomBytes(8).toString('hex');
