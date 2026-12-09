@@ -1155,6 +1155,30 @@
   .placard-online-head { display: flex; align-items: center; justify-content: space-between; font-size: .72rem; color: var(--muted); font-weight: 600; }
   .placard-online .online-list { max-height: 120px; }
   .placard-online .online-item { padding: 5px 8px; font-size: .74rem; }
+
+  /* Meja Publik & Mode Penonton */
+  .room-list { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; scrollbar-width: thin; }
+  .room-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+    border: 1px solid var(--border); font-size: .78rem;
+  }
+  .room-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .room-title { font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-code-pill { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: rgba(84,233,138,.12); color: #54E98A; border: 1px solid rgba(84,233,138,.3); }
+  .room-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-actions { display: flex; gap: 5px; flex: none; }
+  .btn-spectate {
+    padding: 4px 9px; border-radius: 6px; font-size: .7rem; font-weight: 600;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); cursor: pointer;
+  }
+  .btn-spectate:hover { border-color: var(--accent-bright); color: #54E98A; }
+  .spectator-chips { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: .66rem; color: var(--muted); }
+  .spectator-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: var(--text);
+  }
+  .spectator-chip.speaking { border-color: #54E98A; color: #54E98A; }
 </style>
 </head>
 <body>
@@ -1315,6 +1339,16 @@
     </form>
 
     <aside class="lobby-side">
+      <div class="side-card">
+        <div class="side-card-head">
+          <h3>Meja Aktif (Publik)</h3>
+          <span class="side-card-sub" id="roomCountBadge">0 meja</span>
+        </div>
+        <div id="lobbyRoomsBox">
+          <p class="kecil" style="padding:8px 0;text-align:center">Belum ada meja aktif.</p>
+        </div>
+      </div>
+
       <div class="side-card">
         <div class="side-card-head">
           <h3>Pemain Online</h3>
@@ -2214,14 +2248,37 @@ const speakingPeers = new Set();
 let localMicStream = null, localMicAnalyser = null, localMicSource = null, voiceMeterTimer = null;
 let micActive = false;
 
+function getMyRtcId() {
+  if (S.isSpectator) return myClientId ? `s_${myClientId}` : null;
+  return (typeof S.me === 'number' && S.me >= 0) ? `p_${S.me}` : null;
+}
+
+function getAllHumanRtcTargets() {
+  const targets = [];
+  const myKey = getMyRtcId();
+  (S.players || []).forEach((pl, i) => {
+    if (pl && !pl.isBot) {
+      const k = `p_${i}`;
+      if (k !== myKey) targets.push({ key: k, micOn: !!pl.micOn, name: pl.name });
+    }
+  });
+  (S.spectators || []).forEach((sp) => {
+    if (sp && sp.id) {
+      const k = `s_${sp.id}`;
+      if (k !== myKey) targets.push({ key: k, micOn: !!sp.micOn, name: sp.name });
+    }
+  });
+  return targets;
+}
+
 function ensureVoiceMeterRunning() {
   if (voiceMeterTimer) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   voiceMeterTimer = setInterval(() => {
     let changed = false;
-    const checkAnalyser = (analyser, idx) => {
-      if (!analyser) return false;
+    const checkAnalyser = (analyser, key) => {
+      if (!analyser || !key) return false;
       if (!window._vBuf || window._vBuf.length !== analyser.frequencyBinCount) window._vBuf = new Uint8Array(analyser.frequencyBinCount);
       const data = window._vBuf;
       analyser.getByteFrequencyData(data);
@@ -2229,24 +2286,25 @@ function ensureVoiceMeterRunning() {
       for (let i = 0; i < data.length; i++) sum += data[i];
       const avg = sum / data.length;
       const isSpk = avg > 16;
-      const wasSpk = speakingPeers.has(idx);
-      if (isSpk && !wasSpk) { speakingPeers.add(idx); changed = true; }
-      else if (!isSpk && wasSpk) { speakingPeers.delete(idx); changed = true; }
+      const wasSpk = speakingPeers.has(key);
+      if (isSpk && !wasSpk) { speakingPeers.add(key); changed = true; }
+      else if (!isSpk && wasSpk) { speakingPeers.delete(key); changed = true; }
       return isSpk;
     };
 
-    if (micActive && localMicAnalyser) {
-      checkAnalyser(localMicAnalyser, S.me);
-    } else if (speakingPeers.has(S.me)) {
-      speakingPeers.delete(S.me); changed = true;
+    const myKey = getMyRtcId();
+    if (myKey) {
+      if (micActive && localMicAnalyser) checkAnalyser(localMicAnalyser, myKey);
+      else if (speakingPeers.has(myKey)) { speakingPeers.delete(myKey); changed = true; }
     }
 
-    for (const [idx, entry] of rtcPeers.entries()) {
-      const pl = (S.players || [])[idx];
-      if (!pl || !pl.micOn || mutedPeers.has(idx)) {
-        if (speakingPeers.has(idx)) { speakingPeers.delete(idx); changed = true; }
+    const targetsMap = new Map(getAllHumanRtcTargets().map(t => [t.key, t]));
+    for (const [key, entry] of rtcPeers.entries()) {
+      const info = targetsMap.get(key);
+      if (!info || !info.micOn || mutedPeers.has(key)) {
+        if (speakingPeers.has(key)) { speakingPeers.delete(key); changed = true; }
       } else {
-        checkAnalyser(entry.analyser, idx);
+        checkAnalyser(entry.analyser, key);
       }
     }
 
@@ -2255,14 +2313,18 @@ function ensureVoiceMeterRunning() {
 }
 
 function syncSpeakingUI() {
+  const viewMe = S.isSpectator ? 0 : S.me;
   const myAv = document.querySelector('#sayaInfo .avatar');
-  if (myAv) myAv.classList.toggle('speaking', speakingPeers.has(S.me));
+  if (myAv) myAv.classList.toggle('speaking', speakingPeers.has(`p_${viewMe}`));
   for (let i = 0; i < 4; i++) {
-    if (i === S.me) continue;
-    const rel = (i - S.me + 4) % 4;
+    if (i === viewMe) continue;
+    const rel = (i - viewMe + 4) % 4;
     const av = document.querySelector(`#seat${rel} .avatar`);
-    if (av) av.classList.toggle('speaking', speakingPeers.has(i));
+    if (av) av.classList.toggle('speaking', speakingPeers.has(`p_${i}`));
   }
+  document.querySelectorAll('.spectator-chip[data-spec-id]').forEach((el) => {
+    el.classList.toggle('speaking', speakingPeers.has(`s_${el.dataset.specId}`));
+  });
 }
 
 function attachAnalyserToStream(stream) {
@@ -2309,7 +2371,7 @@ function cleanupAllRTC() {
 function updateMicButtonUI() {
   const btn = $('bMic');
   if (!btn) return;
-  const hasHumanPeers = (S.players || []).some((pl, i) => i !== S.me && !pl.isBot);
+  const hasHumanPeers = getAllHumanRtcTargets().length > 0;
   btn.disabled = !ws || !S.players.length;
   btn.style.opacity = hasHumanPeers ? '' : '0.55';
   btn.classList.toggle('mic-on', micActive);
@@ -2319,22 +2381,20 @@ function updateMicButtonUI() {
 
 function syncRtcPeers() {
   if (!S.players || !S.players.length) return;
-  // Tutup peer yang sudah jadi bot atau keluar
-  for (const [idx, entry] of [...rtcPeers.entries()]) {
-    const pl = S.players[idx];
-    if (!pl || pl.isBot || idx === S.me) {
+  const activeTargets = getAllHumanRtcTargets();
+  const activeKeys = new Set(activeTargets.map(t => t.key));
+  for (const [key, entry] of [...rtcPeers.entries()]) {
+    if (!activeKeys.has(key)) {
       try { if (entry.source) entry.source.disconnect(); } catch {}
       try { entry.pc.close(); } catch {}
       if (entry.audioEl) entry.audioEl.remove();
-      speakingPeers.delete(idx);
-      rtcPeers.delete(idx);
+      speakingPeers.delete(key);
+      rtcPeers.delete(key);
     }
   }
-  // Jika mic kita sedang aktif, pastikan semua teman manusia baru terhubung
   if (micActive && localMicStream) {
-    S.players.forEach((pl, idx) => {
-      if (idx === S.me || pl.isBot) return;
-      const entry = getOrCreatePeer(idx);
+    activeTargets.forEach((t) => {
+      const entry = getOrCreatePeer(t.key);
       const senders = entry.pc.getSenders();
       for (const track of localMicStream.getTracks()) {
         if (!senders.some(s => s.track === track)) {
@@ -2345,23 +2405,24 @@ function syncRtcPeers() {
   }
 }
 
-function getOrCreatePeer(peerIdx) {
-  if (rtcPeers.has(peerIdx)) return rtcPeers.get(peerIdx);
+function getOrCreatePeer(peerKey) {
+  if (rtcPeers.has(peerKey)) return rtcPeers.get(peerKey);
   const pc = new RTCPeerConnection(RTC_CFG);
   const entry = { pc, makingOffer: false, ignoreOffer: false, audioEl: null };
-  rtcPeers.set(peerIdx, entry);
+  rtcPeers.set(peerKey, entry);
 
-  const polite = S.me > peerIdx;
+  const myKey = getMyRtcId() || '';
+  const polite = myKey > String(peerKey);
 
   pc.onicecandidate = ({ candidate }) => {
-    if (candidate) kirim({ t: 'rtc_signal', target: peerIdx, data: { candidate } });
+    if (candidate) kirim({ t: 'rtc_signal', target: peerKey, data: { candidate } });
   };
 
   pc.onnegotiationneeded = async () => {
     try {
       entry.makingOffer = true;
       await pc.setLocalDescription();
-      kirim({ t: 'rtc_signal', target: peerIdx, data: { description: pc.localDescription } });
+      kirim({ t: 'rtc_signal', target: peerKey, data: { description: pc.localDescription } });
     } catch (e) {
       console.warn('RTC negotiation error:', e);
     } finally {
@@ -2374,14 +2435,14 @@ function getOrCreatePeer(peerIdx) {
       const aud = document.createElement('audio');
       aud.autoplay = true;
       aud.playsInline = true;
-      aud.dataset.peer = String(peerIdx);
+      aud.dataset.peer = String(peerKey);
       $('rtcAudioContainer').appendChild(aud);
       entry.audioEl = aud;
     }
     const stream = (streams && streams[0]) ? streams[0] : (track ? new MediaStream([track]) : null);
     if (stream) {
       entry.audioEl.srcObject = stream;
-      entry.audioEl.muted = mutedPeers.has(peerIdx);
+      entry.audioEl.muted = mutedPeers.has(peerKey);
       entry.audioEl.play().catch(() => {});
       if (!entry.analyser) {
         const res = attachAnalyserToStream(stream);
@@ -2405,11 +2466,13 @@ function getOrCreatePeer(peerIdx) {
   return entry;
 }
 
-async function handleRtcSignal(fromIdx, data) {
-  if (!Number.isInteger(fromIdx) || fromIdx === S.me || !data) return;
-  const entry = getOrCreatePeer(fromIdx);
+async function handleRtcSignal(fromKey, data) {
+  const key = typeof fromKey === 'number' ? `p_${fromKey}` : String(fromKey || '');
+  const myKey = getMyRtcId();
+  if (!key || key === myKey || !data) return;
+  const entry = getOrCreatePeer(key);
   const pc = entry.pc;
-  const polite = S.me > fromIdx;
+  const polite = (myKey || '') > key;
 
   try {
     if (data.description) {
@@ -2420,7 +2483,7 @@ async function handleRtcSignal(fromIdx, data) {
       await pc.setRemoteDescription(data.description);
       if (data.description.type === 'offer') {
         await pc.setLocalDescription();
-        kirim({ t: 'rtc_signal', target: fromIdx, data: { description: pc.localDescription } });
+        kirim({ t: 'rtc_signal', target: key, data: { description: pc.localDescription } });
       }
     } else if (data.candidate) {
       try {
@@ -2436,7 +2499,7 @@ async function handleRtcSignal(fromIdx, data) {
 
 async function toggleMic() {
   if (!ws || !S.players.length) return;
-  const hasHumanPeers = S.players.some((pl, i) => i !== S.me && !pl.isBot);
+  const hasHumanPeers = getAllHumanRtcTargets().length > 0;
   if (!hasHumanPeers) return pesan('Mic hanya tersedia saat ada pemain manusia lain di meja.');
 
   if (!micActive) {
@@ -2572,7 +2635,7 @@ function attemptReconnect() {
   }, wait);
 }
 
-let myClientId = null, onlineUsers = [], pendingInviteTargetId = null, _presenceReconnectTimer = null;
+let myClientId = null, onlineUsers = [], publicRooms = [], pendingInviteTargetId = null, _presenceReconnectTimer = null;
 
 function detectDeviceLabel() {
   const ua = navigator.userAgent || '';
@@ -2608,6 +2671,58 @@ function connectLobbyPresence() {
   sambungWS();
 }
 
+function spectateRoom(code) {
+  if (!code) return;
+  ensureAudio();
+  bunyi('klik');
+  manualLeave = false;
+  showRoomSplash(false, code);
+  const namaVal = ($('nama')?.value || '').trim() || detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
+  sambungWS(() => kirim({ t: 'spectate', room: code, name: namaVal }));
+}
+
+function takeoverBotRoom(code, cancel = false) {
+  if (!code) return;
+  ensureAudio();
+  bunyi('klik');
+  manualLeave = false;
+  showRoomSplash(false, code);
+  if (!$('nama').value.trim()) {
+    $('nama').value = detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
+  }
+  const namaVal = $('nama').value.trim();
+  try { localStorage.setItem('remi_nama', namaVal); } catch {}
+  sambungWS(() => kirim({ t: 'takeover_bot', room: code, name: namaVal, cancel: !!cancel }));
+}
+
+function renderPublicRooms() {
+  const box = $('lobbyRoomsBox');
+  const badge = $('roomCountBadge');
+  if (badge) badge.textContent = `${publicRooms.length} meja`;
+  if (!box) return;
+  if (!publicRooms.length) {
+    box.innerHTML = '<p class="kecil" style="padding:8px 2px;text-align:center;color:var(--muted)">Belum ada meja publik aktif. Buat meja baru atau main vs Bot.</p>';
+    return;
+  }
+  box.innerHTML = `<div class="room-list">${publicRooms.map((r) => {
+    const statusLabel = r.phase === 'lobby'
+      ? `${r.totalSeats}/4 Kursi • Menunggu`
+      : `${r.humanCount} Manusia${r.botCount ? ` + ${r.botCount} Bot` : ''} • Ronde ${r.round || 1}`;
+    const specTxt = r.spectatorCount ? ` • 👁 ${r.spectatorCount}` : '';
+    const actions = [];
+    if (r.canJoin) actions.push(`<button type="button" class="btn-invite" data-join-room="${esc(r.code)}">Gabung</button>`);
+    if (r.canTakeBot) actions.push(`<button type="button" class="btn-invite" data-takebot-room="${esc(r.code)}">${r.phase === 'play' ? 'Antre Bot' : 'Ganti Bot'}</button>`);
+    actions.push(`<button type="button" class="btn-spectate" data-spectate-room="${esc(r.code)}">Tonton</button>`);
+    return `<div class="room-item">
+      <div class="room-meta">
+        <div class="room-title"><span class="room-code-pill">#${esc(r.code)}</span><span>${esc(r.hostName)}</span></div>
+        <div class="room-sub">${esc(statusLabel)} • ${r.targetScore} pts • ${r.turnSec}s${specTxt}</div>
+      </div>
+      <div class="room-actions">${actions.join('')}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
 function renderOnlineLists() {
   const others = (onlineUsers || []).filter((u) => u.id !== myClientId);
   const myName = ($('nama')?.value || '').trim();
@@ -2621,10 +2736,10 @@ function renderOnlineLists() {
     }
     return `<div class="online-list">${others.map((u) => {
       const dotCls = u.status === 'playing' ? 'playing' : (u.status === 'waiting' ? 'waiting' : '');
-      const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobby');
+      const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'spectating' ? 'Menonton' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobby'));
       const sub = u.hasName ? `${u.device} • ${stTxt}` : `Belum isi nama • ${stTxt}`;
       const sameRoom = S.code && u.roomCode === S.code;
-      const canInv = !sameRoom && u.status !== 'playing';
+      const canInv = !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
       const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'In Game' : 'Undang');
       return `<div class="online-item">
         <div class="online-info">
@@ -2733,11 +2848,14 @@ function sambungWS(onOpenFn) {
     if (m.t === 'presence_ack') {
       myClientId = m.id;
       if (Array.isArray(m.list)) { onlineUsers = m.list; renderOnlineLists(); }
+      if (Array.isArray(m.rooms)) { publicRooms = m.rooms; renderPublicRooms(); }
       return;
     }
     if (m.t === 'online_users') {
       onlineUsers = Array.isArray(m.list) ? m.list : [];
+      if (Array.isArray(m.rooms)) publicRooms = m.rooms;
       renderOnlineLists();
+      renderPublicRooms();
       return;
     }
     if (m.t === 'invite_received') {
@@ -3083,7 +3201,13 @@ $('nama').addEventListener('input', () => {
 });
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-invite-id]');
-  if (btn && !btn.disabled) inviteOnlinePlayer(btn.dataset.inviteId);
+  if (btn && !btn.disabled) return inviteOnlinePlayer(btn.dataset.inviteId);
+  const jBtn = e.target.closest('[data-join-room]');
+  if (jBtn) { $('kode').value = jBtn.dataset.joinRoom; return gabung(false); }
+  const tbBtn = e.target.closest('[data-takebot-room]');
+  if (tbBtn) return takeoverBotRoom(tbBtn.dataset.takebotRoom);
+  const spBtn = e.target.closest('[data-spectate-room]');
+  if (spBtn) return spectateRoom(spBtn.dataset.spectateRoom);
 });
 if (!autoRejoiningOnBoot) connectLobbyPresence();
 
@@ -3241,7 +3365,7 @@ function renderAvatarRing(initial, palColor, isTurn, isSpeaking) {
 
 function kursi(p, i, isTurn, selectedCard, myMelds) {
   if (!p) return '<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kursi kosong</div><div class="cards-pill">Menunggu</div>';
-  const isMuted = mutedPeers.has(i);
+  const isMuted = mutedPeers.has(`p_${i}`);
   const micBadge = !p.isBot && p.micOn
     ? `<button type="button" class="mic-badge ${isMuted ? 'muted' : ''}" data-mute-peer="${i}" title="${isMuted ? 'Klik untuk buka suara' : 'Klik untuk bisukan pemain ini'}">${isMuted ? '🔇' : '🎤'}</button>`
     : '';
@@ -3272,14 +3396,14 @@ function render() {
   const { cw, hcw, mw, vw, vh } = syncViewportScale();
   const ch = cw * 1.42;
 
-  const P = S.players, me = S.me, play = S.phase === 'play', lobby = S.phase === 'lobby';
-  const mine = play && S.turn === me;
+  const P = S.players, isSpec = !!S.isSpectator, me = isSpec ? 0 : S.me, play = S.phase === 'play', lobby = S.phase === 'lobby';
+  const mine = !isSpec && play && S.turn === me;
   const isOverflow = mine && S.step === 'overflow';
   const mp = P[me];
-  const myMelds = mp ? mp.melds : [];
+  const myMelds = (!isSpec && mp) ? mp.melds : [];
   const selectedSingleCard = (mine && S.step === 'act' && sel.size === 1) ? S.hand.find(c => c.id === [...sel][0]) : null;
 
-  $('log').textContent = S.code ? `Meja ${S.code} • Ronde ${S.round || 0} — ${S.log}` : S.log;
+  $('log').textContent = S.code ? `${isSpec ? '👁 Menonton ' : ''}Meja ${S.code} • Ronde ${S.round || 0} — ${S.log}` : S.log;
 
   for (let i = 0; i < 4; i++) {
     const rel = (i - me + 4) % 4; if (!rel) continue;
@@ -3288,19 +3412,25 @@ function render() {
     setHtmlIfChanged(el, kursi(P[i], i, isTurn, selectedSingleCard, myMelds));
     el.classList.toggle('giliran', isTurn);
   }
-  $('saya').classList.toggle('giliran', mine);
-  const myTurnBadge = mine ? '<span class="giliran-tag">GILIRANMU</span>' : '';
+  const bottomTurn = play && S.turn === me;
+  $('saya').classList.toggle('giliran', isSpec ? bottomTurn : mine);
+  const myTurnBadge = mine ? '<span class="giliran-tag">GILIRANMU</span>' : (isSpec && bottomTurn ? '<span class="giliran-tag">GILIRAN</span>' : '');
   const myCekihUI = mp && mp.cekih ? '<span class="badge">CEKIH!</span><span class="tutupan-slot" title="Kartu Tutupan"></span>' : '';
-  const handSortedTmp = urutan(S.hand);
-  const estTmp = hitungEstimasiTangan(handSortedTmp, myMelds);
+  const handSortedTmp = isSpec ? [] : urutan(S.hand);
+  const estTmp = isSpec ? { hasSeri: false, netScore: 0 } : hitungEstimasiTangan(handSortedTmp, myMelds);
   const deadPenTmp = (mp && mp.deadPenalty) || 0;
   const estValTmp = estTmp.netScore - deadPenTmp;
-  const seriPill = play && mp ? `<span class="status-pill ${estTmp.hasSeri ? 'ok' : 'warn'}">${estTmp.hasSeri ? 'Seri ✓' : 'Belum Seri'} • ${estValTmp >= 0 ? '+' + estValTmp : estValTmp}</span>` : '';
-  const clearSelBtn = sel.size > 0 ? `<button type="button" class="btn-mini" id="bBatalPilih" title="Batalkan pilihan kartu">Batal (${sel.size})</button>` : '';
+  const seriPill = (!isSpec && play && mp) ? `<span class="status-pill ${estTmp.hasSeri ? 'ok' : 'warn'}">${estTmp.hasSeri ? 'Seri ✓' : 'Belum Seri'} • ${estValTmp >= 0 ? '+' + estValTmp : estValTmp}</span>` : '';
+  const clearSelBtn = (!isSpec && sel.size > 0) ? `<button type="button" class="btn-mini" id="bBatalPilih" title="Batalkan pilihan kartu">Batal (${sel.size})</button>` : '';
+  const specs = S.spectators || [];
+  const specBarHtml = specs.length
+    ? `<div class="spectator-chips"><span>👁 ${specs.length}:</span>${specs.map(sp => `<span class="spectator-chip ${speakingPeers.has('s_' + sp.id) ? 'speaking' : ''}" data-spec-id="${esc(sp.id)}">${esc(sp.name)}${sp.micOn ? ' 🎤' : ''}</span>`).join('')}</div>`
+    : '';
   const myPtsCls = mp && mp.score < 0 ? 'skor-pts neg' : 'skor-pts';
-  $('sayaInfo').innerHTML = mp ? `${renderAvatarRing([...mp.name][0] || '?', PAL[me], mine, speakingPeers.has(me))}
-    <div style="min-width:0"><div class="nama">P${me + 1} • ${esc(mp.name)} (kamu)</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}`
-    : '<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kamu</div>';
+  const bottomLabel = mp ? (isSpec ? `P${me + 1} • ${esc(mp.name)}` : `P${me + 1} • ${esc(mp.name)} (kamu)`) : 'Kamu';
+  $('sayaInfo').innerHTML = mp ? `${renderAvatarRing([...mp.name][0] || '?', PAL[me], bottomTurn, speakingPeers.has(`p_${me}`))}
+    <div style="min-width:0"><div class="nama">${bottomLabel}</div><div class="${myPtsCls}">${mp.score} PTS${mp.deadPenalty ? ` <span style="color:#fca5a5;font-size:.66rem">(mati -${mp.deadPenalty})</span>` : ''}</div></div>${myTurnBadge}${seriPill}${clearSelBtn}${myCekihUI}${specBarHtml}`
+    : `<div class="avatar-ring"><div class="avatar kosong">+</div></div><div class="nama">Kamu</div>${specBarHtml}`;
   const bBatal = $('bBatalPilih');
   if (bBatal) bBatal.onclick = () => { sel.clear(); bunyi('klik'); render(); };
   setHtmlIfChanged($('melds'), mp ? mp.melds.map((m, i) => gruppHTML(m, i, me, selectedSingleCard, myMelds)).join('') : '');
@@ -3363,6 +3493,15 @@ function render() {
   const hadPrevHand = window._prevRenderedHandCount > 0;
   window._prevRenderedHandCount = handSorted.length;
 
+  if (isSpec) {
+    if (mp && Array.isArray(mp.openHand) && mp.openHand.length) {
+      tanganEl.innerHTML = mp.openHand.map((c, i) => face(c, '', `style="z-index:${i + 1}"`)).join('');
+    } else if (mp) {
+      tanganEl.innerHTML = '<div class="kipas">' + '<i class="mb"></i>'.repeat(Math.min(mp.n || 0, 8)) + '</div>';
+    } else {
+      tanganEl.innerHTML = '';
+    }
+  } else {
   tanganEl.innerHTML = handSorted.map((c, i) => {
     const offset = i - mid;
     const rot = (offset * rotStep).toFixed(2);
@@ -3377,7 +3516,8 @@ function render() {
     return face(c, flyCls + baruCls + dragCls + gCls + (sel.has(c.id) ? 'pilih ' : '') + (!isOverflow && gaps.has(i) ? 'gap' : ''), `${isOverflow ? '' : 'draggable="true" '}style="--rot:${rot}deg;--arc:${arc}px;z-index:${i + 1}"`);
   }).join('');
 
-  if (prevVisibleRects.size > 0 && !dragId && S.phase === 'play' && !hideAllHandsForDeal) {
+  }
+  if (!isSpec && prevVisibleRects.size > 0 && !dragId && S.phase === 'play' && !hideAllHandsForDeal) {
     const flipEls = [];
     tanganEl.querySelectorAll('.card[data-id]').forEach((el) => {
       if (el.classList.contains('sedang-terbang') || el.classList.contains('baru-masuk')) return;
@@ -3537,7 +3677,30 @@ function render() {
 
   const onlyJokersLeft = act && S.hand.length > 0 && S.hand.every((c) => c.rank === 0);
   const sp = S.siap || {};
-  $('bUrut').disabled = isOverflow;
+  $('aksi').style.display = isSpec ? 'none' : '';
+  let specBar = $('spectatorActionBar');
+  if (isSpec) {
+    if (!specBar) {
+      specBar = document.createElement('div');
+      specBar.id = 'spectatorActionBar';
+      specBar.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:rgba(17,21,26,0.9);border:1px solid rgba(255,255,255,0.12);font-size:.8rem;';
+      $('saya').appendChild(specBar);
+    }
+    const hasBotSeat = P.some(pl => pl.isBot);
+    const queued = !!S.myTakeoverQueued;
+    const takeBtnLabel = S.phase === 'play'
+      ? (queued ? '⏳ Antre Ganti Bot (Batal)' : '🤖 Ganti Bot (Akhir Ronde)')
+      : '🤖 Gantikan Kursi Bot';
+    specBar.style.display = 'flex';
+    specBar.innerHTML = `<span>👁 <b>Mode Penonton</b> • Nyalakan <b>🎤 Mic</b> di atas untuk mengobrol</span>`
+      + (hasBotSeat ? `<button type="button" class="btn ${queued ? '' : 'utama'}" id="bSpecTakeBot" style="padding:5px 12px;font-size:.76rem">${takeBtnLabel}</button>` : '')
+      + `<button type="button" class="btn" id="bSpecKeluar" style="padding:5px 12px;font-size:.76rem">Keluar</button>`;
+    if ($('bSpecTakeBot')) $('bSpecTakeBot').onclick = () => takeoverBotRoom(S.code, queued && S.phase === 'play');
+    $('bSpecKeluar').onclick = () => { bunyi('klik'); keluarKeLobi(); };
+  } else if (specBar) {
+    specBar.style.display = 'none';
+  }
+  $('bUrut').disabled = isSpec || isOverflow;
   $('bDeck').disabled = !draw;
   $('bBuang').disabled = !(draw && S.discard.length > 0);
   $('bBuang').textContent = depth ? `Buangan (${depth})` : 'Buangan';
