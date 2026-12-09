@@ -6,6 +6,8 @@ const WebSocket = require('ws');
 const game = require('./game');
 
 const PORT = process.env.PORT || 3000;
+process.on('uncaughtException', (err) => { console.error('Uncaught exception:', err); });
+process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:', err); });
 const TURN_MS = 30000;
 const rooms = new Map();
 
@@ -697,6 +699,7 @@ function handleMessage(ws, raw) {
     return;
   }
   if (!m || typeof m !== 'object') return;
+  if (m.t === 'ping') { try { if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"pong"}'); } catch {} return; }
 
   if (m.t === 'join') {
     if (ws._room) detachSocketFromRoom(ws);
@@ -1197,9 +1200,13 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocket.Server({ server });
 
 wss.on('connection', (ws) => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
+  ws.missedPings = 0;
+  ws.on('pong', () => { ws.missedPings = 0; });
+  ws.on('error', (err) => {
+    console.error('WebSocket client error:', err && err.message ? err.message : err);
+  });
   ws.on('message', (raw) => {
+    ws.missedPings = 0;
     try {
       handleMessage(ws, raw);
     } catch (e) {
@@ -1213,11 +1220,11 @@ wss.on('connection', (ws) => {
 
 const wsHeartbeat = setInterval(() => {
   wss.clients.forEach((ws) => {
-    if (ws.isAlive === false) return ws.terminate();
-    ws.isAlive = false;
+    ws.missedPings = (ws.missedPings || 0) + 1;
+    if (ws.missedPings > 2) return ws.terminate();
     try { ws.ping(); } catch {}
   });
-}, 25000);
+}, 20000);
 
 wss.on('close', () => clearInterval(wsHeartbeat));
 
