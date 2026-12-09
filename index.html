@@ -2232,37 +2232,52 @@ function animasiBagiKartu(extraCardForMe = null) {
       const delay = idx * 42;
       idx++;
       setTimeout(() => {
-        const targetCard = seatCards[s][putaran] || getSeatEl(s);
-        const toPt = pusatRect(targetCard, cw, ch);
-        const targetRot = s === S.me && targetCard.style
-          ? parseFloat(targetCard.style.getPropertyValue('--rot')) || 0
+        const cardId = (s === viewMe && !S.isSpectator && seatCards[s][putaran]) ? seatCards[s][putaran].dataset?.id : null;
+        const liveTarget = cardId
+          ? (document.querySelector(`#tangan .card[data-id="${cardId}"]`) || seatCards[s][putaran])
+          : (seatCards[s][putaran] || getSeatEl(s));
+        const toPt = pusatRect(liveTarget, cw, ch);
+        const targetRot = (s === viewMe && !S.isSpectator && liveTarget && liveTarget.style)
+          ? parseFloat(liveTarget.style.getPropertyValue('--rot')) || 0
           : (s - 1.5) * 10;
-        const cardData = s === S.me ? S.hand.find((c) => c.id === targetCard.dataset?.id) : null;
+        const cardData = cardId ? S.hand.find((c) => c.id === cardId) : null;
         terbangKartu(null, fromPt, toPt, {
           duration: 420,
           rot0: -12,
           rot1: targetRot,
           scale0: 0.94,
-          scale1: s === S.me ? 1 : 0.65,
+          scale1: (s === viewMe && !S.isSpectator) ? 1 : 0.65,
           arc: 24,
-          flipToCard: s === S.me ? cardData : null,
+          flipToCard: (s === viewMe && !S.isSpectator) ? cardData : null,
           onLand: () => {
-            if (s === S.me && targetCard?.dataset?.id) {
-              hiddenHandIds.delete(targetCard.dataset.id);
-              targetCard.classList.remove('sedang-terbang');
-              targetCard.classList.add('baru-tarik');
-            } else if (targetCard) {
-              targetCard.style.opacity = '';
+            if (cardId) {
+              hiddenHandIds.delete(cardId);
+              const landedEl = document.querySelector(`#tangan .card[data-id="${cardId}"]`);
+              if (landedEl) {
+                landedEl.classList.remove('sedang-terbang');
+                landedEl.classList.add('baru-tarik');
+              }
+            } else {
+              const rel = (s - viewMe + 4) % 4;
+              const liveBacks = s === viewMe && S.isSpectator
+                ? document.querySelectorAll('#tangan .mb')
+                : document.querySelectorAll(`#seat${rel} .kipas .mb`);
+              if (liveBacks[putaran]) liveBacks[putaran].style.opacity = '';
+              else if (liveTarget) liveTarget.style.opacity = '';
             }
           }
         });
-        if (s === S.me) bunyi('klik');
+        if (s === viewMe) bunyi('klik');
       }, delay);
     }
   }
 
   setTimeout(() => {
     hideAllHandsForDeal = false;
+    const extraId = extraCardForMe ? extraCardForMe.id : null;
+    for (const id of [...hiddenHandIds]) {
+      if (id !== extraId) hiddenHandIds.delete(id);
+    }
     document.querySelectorAll('#tangan .card.sedang-terbang').forEach((el) => {
       if (!hiddenHandIds.has(el.dataset.id)) el.classList.remove('sedang-terbang');
     });
@@ -3313,6 +3328,7 @@ function sambungWS(onOpenFn) {
         hasilDismissedRound = 0;
         $('terbangLayer').innerHTML = '';
         hiddenHandIds.clear();
+        S.hand.forEach((c) => hiddenHandIds.add(c.id));
         manualOrder = rapikanSeriPrioritas(S.hand).map(c => c.id);
         hideAllHandsForDeal = true;
         if (S.step === 'act' && S.turn === S.me && S.hand.length === 8) {
@@ -3896,7 +3912,7 @@ function render() {
     let gCls = (!isOverflow && grupTags[i] >= 0) ? `grup-${grupTags[i]} ` : '';
     if (!isOverflow && grupTags[i] === -1 && nearIdx.has(i)) gCls += 'grup-tunggu ';
     if (!isOverflow && cekihCandSet.has(c.id)) gCls += 'cekih-buang-kandidat ';
-    const isHiddenFly = hideAllHandsForDeal || hiddenHandIds.has(c.id);
+    const isHiddenFly = hiddenHandIds.has(c.id);
     const flyCls = isHiddenFly ? 'sedang-terbang ' : '';
     const baruCls = (!isHiddenFly && !dragId && hadPrevHand && prevVisibleRects.size > 0 && !prevVisibleRects.has(c.id)) ? 'baru-masuk ' : '';
     const dragCls = (dragId === c.id && !isOverflow) ? 'dragging ' : '';
