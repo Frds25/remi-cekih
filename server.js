@@ -10,7 +10,6 @@ process.on('uncaughtException', (err) => { console.error('Uncaught exception:', 
 process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:', err); });
 const TURN_MS = 30000;
 const rooms = new Map();
-const SNAPSHOT_FILE = path.join(DATA_DIR, 'rooms_snapshot.json');
 let _rtcEpochSeq = 1;
 const nextRtcEpoch = () => ++_rtcEpochSeq;
 
@@ -49,10 +48,15 @@ function getRtcConfig() {
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : __dirname);
 try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const SNAPSHOT_FILE = path.join(DATA_DIR, 'rooms_snapshot.json');
 const leaderboard = new Map();
 
 function loadLeaderboard() {
   try {
+    const repoLb = path.join(__dirname, 'leaderboard.json');
+    if (!fs.existsSync(LEADERBOARD_FILE) && DATA_DIR !== __dirname && fs.existsSync(repoLb)) {
+      try { fs.copyFileSync(repoLb, LEADERBOARD_FILE); } catch {}
+    }
     if (fs.existsSync(LEADERBOARD_FILE)) {
       const raw = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
       if (Array.isArray(raw)) {
