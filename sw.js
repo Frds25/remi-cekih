@@ -1,4 +1,4 @@
-const CACHE_NAME = 'remi-cekih-v37';
+const CACHE_NAME = 'remi-cekih-v39';
 const STATIC_ASSETS = ['/', '/manifest.json?v=37', '/icon-192.png?v=37', '/icon-512.png?v=37'];
 
 self.addEventListener('install', (event) => {
@@ -42,6 +42,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((cached) =>
+          cached || (req.mode === 'navigate' ? caches.match('/') : undefined)
+        )
+      )
   );
 });
