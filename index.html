@@ -4700,7 +4700,8 @@ function sambungWS(onOpenFn) {
             bunyi('buang');
           } else if (newDiscard.length < oldDiscard.length) {
             const takerIdx = S.turn;
-            const handItems = takerIdx === S.me ? myPendingTakeHand.slice() : [];
+            const isMeTaker = !S.isSpectator && takerIdx === S.me;
+            const handItems = isMeTaker ? myPendingTakeHand.slice() : [];
             myPendingTakeHand = [];
             const takenItems = oldDiscardCardPts.slice(newDiscard.length);
             const reversedTaken = takenItems.slice().reverse();
@@ -4709,7 +4710,7 @@ function sambungWS(onOpenFn) {
               ? takerPlayer.melds[takerPlayer.melds.length - 1]
               : [];
             const meldCardIds = new Set(lastMeld.map((c) => c.id));
-            const myMeldGroupEl = takerIdx === S.me ? document.querySelector('#melds .grup:last-child') : null;
+            const myMeldGroupEl = isMeTaker ? document.querySelector('#melds .grup:last-child') : null;
             const meldTargetEl = myMeldGroupEl || getSeatEl(takerIdx);
             const meldPt = pusatRect(meldTargetEl, cw, ch);
             const seatPt = pusatRect(getSeatEl(takerIdx), cw, ch);
@@ -4721,7 +4722,7 @@ function sambungWS(onOpenFn) {
                 setTimeout(() => {
                   terbangKartu(item.card, item.pt, meldPt, {
                     duration: 650, ease: 'smooth', highlight: true,
-                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.18, scale1: takerIdx === S.me ? 0.96 : 0.88, arc: 44
+                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.18, scale1: isMeTaker ? 0.96 : 0.88, arc: 44
                   });
                 }, idx * 90);
               });
@@ -4733,13 +4734,13 @@ function sambungWS(onOpenFn) {
             });
             reversedTaken.forEach((item, idx) => {
               const isInMeld = meldCardIds.has(item.card.id);
-              const handCardEl = (!isInMeld && takerIdx === S.me)
+              const handCardEl = (!isInMeld && isMeTaker)
                 ? document.querySelector(`#tangan .card[data-id="${item.card.id}"]`)
                 : null;
               if (handCardEl) handCardEl.style.opacity = '0';
               const destPt = isInMeld
                 ? meldPt
-                : (takerIdx === S.me ? pusatRect(handCardEl || $('tangan'), cw, ch) : seatPt);
+                : (isMeTaker ? pusatRect(handCardEl || $('tangan'), cw, ch) : seatPt);
               const targetRot = handCardEl ? (parseFloat(handCardEl.style.getPropertyValue('--rot')) || 0) : 0;
               setTimeout(() => {
                 terbangKartu(item.card, item.pt, destPt, {
@@ -4750,7 +4751,7 @@ function sambungWS(onOpenFn) {
                   rot0: ((idx % 3) - 1) * 5,
                   rot1: targetRot,
                   scale0: 1.16,
-                  scale1: isInMeld ? (takerIdx === S.me ? 0.96 : 0.88) : (takerIdx === S.me ? 1 : 0.85),
+                  scale1: isInMeld ? (isMeTaker ? 0.96 : 0.88) : (isMeTaker ? 1 : 0.85),
                   arc: 38,
                   onLand: () => {
                     if (handCardEl) handCardEl.style.opacity = '';
@@ -4761,20 +4762,21 @@ function sambungWS(onOpenFn) {
                 });
               }, baseDelay + idx * 125);
             });
-            if (reversedTaken.length === 0) setTimeout(revealMeldGroup, baseDelay + 660);
+            setTimeout(revealMeldGroup, baseDelay + Math.max(0, reversedTaken.length - 1) * 125 + 720);
             bunyi('tarik');
           } else if (isDeckDraw) {
+            const isMeDrawer = !S.isSpectator && drawerIdx === S.me;
             const deckNowPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
-            const revealCardEl = (drawerIdx === S.me && addedCard)
+            const revealCardEl = (isMeDrawer && addedCard)
               ? document.querySelector(`#tangan .card[data-id="${addedCard.id}"]`)
               : null;
             const toPt = pusatRect(revealCardEl || getSeatEl(drawerIdx), cw, ch);
             const targetRot = revealCardEl ? (parseFloat(revealCardEl.style.getPropertyValue('--rot')) || 0) : 0;
 
             terbangKartu(null, deckNowPt, toPt, {
-              duration: drawerIdx === S.me ? 620 : 460,
-              rot0: -10, rot1: targetRot, scale0: 0.96, scale1: drawerIdx === S.me ? 1 : 0.72, arc: 36,
-              flipToCard: drawerIdx === S.me ? addedCard : null,
+              duration: isMeDrawer ? 620 : 460,
+              rot0: -10, rot1: targetRot, scale0: 0.96, scale1: isMeDrawer ? 1 : 0.72, arc: 36,
+              flipToCard: isMeDrawer ? addedCard : null,
               onLand: () => {
                 if (addedCard) {
                   hiddenHandIds.delete(addedCard.id);
@@ -4790,20 +4792,26 @@ function sambungWS(onOpenFn) {
           } else {
             const melderIdx = newMeldsCount.findIndex((cnt, idx) => cnt > (oldMeldsCount[idx] || 0));
             if (melderIdx !== -1) {
+              const isMeMelder = !S.isSpectator && melderIdx === S.me;
               const melds = (S.players[melderIdx] && S.players[melderIdx].melds) || [];
               const lastGrup = melds[melds.length - 1] || [];
-              const seatSel = melderIdx === S.me ? '#melds .grup:last-child' : `#seat${(melderIdx - S.me + 4) % 4} .grup:last-child`;
+              const viewMe = S.isSpectator ? 0 : S.me;
+              const seatSel = isMeMelder ? '#melds .grup:last-child' : `#seat${(melderIdx - viewMe + 4) % 4} .grup:last-child`;
               const targetGrupEl = document.querySelector(seatSel);
+              if (targetGrupEl) targetGrupEl.style.opacity = '0';
+              const revealTargetGrup = () => { if (targetGrupEl) targetGrupEl.style.opacity = ''; };
               const toPt = pusatRect(targetGrupEl || getSeatEl(melderIdx), cw, ch);
-              const cardsToFly = lastGrup.slice(-3);
+              const cardsToFly = lastGrup;
               cardsToFly.forEach((c, idx) => {
-                const srcPt = (melderIdx === S.me && myPendingMelds[idx]) ? myPendingMelds[idx] : oldSeatPts[melderIdx];
+                const srcPt = (isMeMelder && myPendingMelds[idx]) ? myPendingMelds[idx] : oldSeatPts[melderIdx];
                 setTimeout(() => {
                   terbangKartu(c, srcPt, toPt, {
-                    duration: 460, rot0: (idx - 1) * 7, rot1: 0, scale0: 1, scale1: 0.72, arc: 24
+                    duration: 520, ease: 'smooth', rot0: (idx - 1) * 6, rot1: 0, scale0: 1.08, scale1: isMeMelder ? 0.94 : 0.72, arc: 30,
+                    onLand: () => { if (idx === cardsToFly.length - 1) revealTargetGrup(); }
                   });
-                }, idx * 50);
+                }, idx * 70);
               });
+              setTimeout(revealTargetGrup, Math.max(0, cardsToFly.length - 1) * 70 + 580);
               myPendingMelds = [];
               bunyi('turun');
             }
