@@ -136,15 +136,26 @@
   }
   #waktu:empty { display: none; }
   #waktu.kritis { background: rgba(220, 38, 38, 0.2); border-color: var(--danger-soft); color: #fca5a5; }
-  #bBantuan, #bKeluar {
+  #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar {
     height: clamp(28px, 3.5vh, 32px);
     border-radius: 8px; border: 1px solid var(--border-strong);
-    background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .78rem;
-    display: grid; place-items: center; transition: background .15s ease, border-color .15s ease;
+    background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .76rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+    white-space: nowrap; flex: none;
   }
-  #bBantuan { width: clamp(28px, 3.5vh, 32px); font-size: .86rem; }
-  #bKeluar { padding: 0 11px; font-size: .74rem; }
-  #bBantuan:hover { background: var(--border); border-color: var(--muted); }
+  #bSuara, #bMic, #bBantuan { width: clamp(28px, 3.5vh, 32px); padding: 0; }
+  #bUrut { padding: 0 10px; font-size: .74rem; }
+  #bBantuan { font-size: .86rem; }
+  #bKeluar { padding: 0 11px; font-size: .74rem; color: var(--danger-soft); }
+  #bUrut:hover:not(:disabled), #bSuara:hover:not(:disabled), #bMic:hover:not(:disabled), #bBantuan:hover {
+    background: var(--border); border-color: var(--muted);
+  }
+  #bUrut:disabled, #bMic:disabled { opacity: .38; cursor: default; }
+  #bMic.mic-on {
+    background: rgba(98, 223, 125, 0.16); border-color: var(--accent-bright); color: var(--accent-bright);
+  }
+  #bSuara.suara-off { color: var(--muted); }
   #bKeluar:hover { background: rgba(220, 38, 38, 0.2); border-color: var(--danger-soft); color: #fecaca; }
 
   /* Popover Tips & Peraturan */
@@ -965,8 +976,9 @@
     .kanan-atas { order: 2; margin-left: auto; }
     #log { order: 3; flex: 1 0 100%; font-size: .7rem; padding: 3px 7px; -webkit-line-clamp: 1; }
     h1 { font-size: .9rem; }
-    #bBantuan, #bKeluar { height: 26px; font-size: .72rem; }
-    #bBantuan { width: 26px; }
+    #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar { height: 26px; font-size: .7rem; }
+    #bSuara, #bMic, #bBantuan { width: 26px; }
+    #bUrut { padding: 0 7px; }
 
     /* Lobby mobile portrait */
     .lobby-nav {
@@ -1095,8 +1107,9 @@
     #log { order: 0; flex: 1 1 auto; font-size: .68rem; padding: 2px 8px; -webkit-line-clamp: 1; }
     .kanan-atas { order: 0; }
     #waktu { font-size: .68rem; padding: 2px 7px; min-width: 48px; }
-    #bBantuan, #bKeluar { height: 24px; font-size: .68rem; }
-    #bBantuan { width: 24px; }
+    #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar { height: 24px; font-size: .68rem; }
+    #bSuara, #bMic, #bBantuan { width: 24px; }
+    #bUrut { padding: 0 6px; }
 
     #felt {
       border-width: 3px; border-radius: 12px;
@@ -1505,8 +1518,11 @@
     <div id="log"></div>
     <div class="kanan-atas">
       <div id="waktu"></div>
-      <button type="button" id="bKeluar" title="Keluar ke Lobi" style="display:none">Keluar</button>
+      <button type="button" id="bUrut" title="Rapikan kartu dengan prioritas Seri" style="display:none">⇅ Seri</button>
+      <button type="button" id="bSuara" aria-label="Suara" title="Suara: On" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+      <button type="button" id="bMic" aria-label="Mikrofon" title="Mikrofon: Mati"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       <button type="button" id="bBantuan" title="Tips &amp; Peraturan" aria-expanded="false" aria-controls="bantuanPopover">?</button>
+      <button type="button" id="bKeluar" title="Keluar ke Lobi" style="display:none">Keluar</button>
     </div>
   </header>
 
@@ -1527,15 +1543,10 @@
   </div>
 
   <div id="aksi">
-    <button class="btn util" id="bUrut" title="Rapikan kartu dengan prioritas Seri">Urutkan</button>
-    <button class="btn util" id="bSuara" title="Aktifkan/Matikan suara">Suara: On</button>
-    <button class="btn util" id="bMic" title="Nyalakan/Matikan Mikrofon (Online)">Mic</button>
-    <span class="sep"></span>
     <button class="btn utama" id="bDeck">Deck</button>
     <button class="btn utama" id="bBuang">Buangan</button>
     <button class="btn" id="bTurun">Turun</button>
     <button class="btn" id="bDiscard">Buang</button>
-    <span class="sep"></span>
     <button class="btn emas" id="bToom">Tutup</button>
     <button class="btn cekih" id="bCekih">CEKIH!</button>
   </div>
@@ -2723,16 +2734,22 @@ function cleanupAllRTC() {
   updateMicButtonUI();
 }
 
+const SVG_MIC_ON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+const SVG_MIC_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+const SVG_SND_ON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+const SVG_SND_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
 function updateMicButtonUI() {
   const btn = $('bMic');
   if (!btn) return;
   const hasHumanPeers = getAllHumanRtcTargets().length > 0;
   const micAllowed = S.phase === 'lobby' || hasHumanPeers;
   btn.disabled = !ws || !S.players.length;
+  btn.style.display = S.players.length ? 'inline-flex' : 'none';
   btn.style.opacity = micAllowed ? '' : '0.55';
   btn.classList.toggle('mic-on', micActive);
-  btn.textContent = micActive ? '🎤 Mic ON' : '🎤 Mic';
-  btn.title = micAllowed ? 'Nyalakan/Matikan Mikrofon' : 'Mic aktif saat ada teman manusia di meja online';
+  btn.innerHTML = micActive ? SVG_MIC_ON : SVG_MIC_OFF;
+  btn.title = micAllowed ? (micActive ? 'Mikrofon: Aktif (klik untuk matikan)' : 'Mikrofon: Mati (klik untuk nyalakan)') : 'Mic aktif saat ada teman manusia di meja online';
 }
 
 function destroyRtcPeer(key) {
@@ -4574,7 +4591,11 @@ function render() {
 
   const onlyJokersLeft = act && S.hand.length > 0 && S.hand.every((c) => c.rank === 0);
   const sp = S.siap || {};
-  $('aksi').style.display = isSpec ? 'none' : '';
+  $('aksi').style.display = (lobby || isSpec) ? 'none' : '';
+  $('bUrut').style.display = (lobby || isSpec) ? 'none' : 'inline-flex';
+  $('bSuara').style.display = (lobby || isSpec) ? 'none' : 'inline-flex';
+  const brandSub = document.querySelector('.brand-sub');
+  if (brandSub) brandSub.textContent = lobby ? `Ruang Tunggu • ${S.code || ''}` : `Ronde ${S.round || 1} • Target ${S.targetScore || 400}`;
   let specBar = $('spectatorActionBar');
   if (isSpec) {
     if (!specBar) {
@@ -5774,7 +5795,9 @@ document.addEventListener('pointerdown', () => {
 }, { passive: true });
 $('bSuara').onclick = () => {
   suaraAktif = !suaraAktif;
-  $('bSuara').textContent = suaraAktif ? 'Suara: On' : 'Suara: Off';
+  $('bSuara').innerHTML = suaraAktif ? SVG_SND_ON : SVG_SND_OFF;
+  $('bSuara').classList.toggle('suara-off', !suaraAktif);
+  $('bSuara').title = suaraAktif ? 'Suara: On' : 'Suara: Off';
   if (suaraAktif) bunyi('klik');
 };
 let _resT; addEventListener('resize', () => { clearTimeout(_resT); _resT = setTimeout(render, 80); });
