@@ -6779,53 +6779,39 @@ function bukaInstallModal() {
   if (isStandalonePwa()) return;
   const modal = $('installModal');
   if (!modal) return;
-  const { isInApp, isIos, isAndroid } = getInstallEnv();
+  const { isInApp, isIos } = getInstallEnv();
   const hasNative = !!_deferredInstallPrompt;
+  const fallbackIconSvg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#07140d"/><rect x="4" y="4" width="88" height="88" rx="18" fill="none" stroke="#d4af37" stroke-width="3"/><text x="48" y="62" text-anchor="middle" font-size="46" fill="#facc15" font-family="serif">♠</text></svg>');
 
   let bodyHTML = '';
   let primaryBtnHTML = '';
   if (isInApp) {
     bodyHTML = `<div class="install-steps">
-      <div class="install-step-row"><span class="install-step-num">1</span><span>Kamu sedang membuka dari browser di dalam aplikasi (WhatsApp/IG/Telegram).</span></div>
-      <div class="install-step-row"><span class="install-step-num">2</span><span>Ketuk <b>ikon titik tiga (⋮)</b> atau <b>Share</b>, lalu pilih <b>Buka di Chrome / Safari</b> agar aplikasi bisa dipasang.</span></div>
+      <div class="install-step-row"><span class="install-step-num">★</span><span>Untuk pengalaman bermain yang lebih baik, buka tautan ini di <b>Chrome / Safari</b> lalu unduh aplikasi <b>Remi Cekih</b>.</span></div>
     </div>`;
-    primaryBtnHTML = `<button type="button" class="btn utama" id="bInstallCopyUrl">Salin Link Web</button>`;
-  } else if (hasNative) {
-    bodyHTML = `<div class="install-steps">
-      <div class="install-step-row"><span class="install-step-num">✓</span><span>Pasang <b>Remi Cekih</b> ke layar utama untuk tampilan layar penuh tanpa bar browser dan akses sekali ketuk.</span></div>
-    </div>
-    <div class="install-hint-note">Khusus HP Xiaomi/Oppo/Vivo: jika ikon tidak muncul atau gagal pasang dari browser, gunakan tombol <b>Download APK</b> di bawah.</div>`;
-    primaryBtnHTML = (isAndroid ? `<a class="btn" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Download APK</a>` : '') + `<button type="button" class="btn utama" id="bInstallNow">Pasang Sekarang</button>`;
+    primaryBtnHTML = `<button type="button" class="btn" id="bInstallCopyUrl">Salin Link</button><a class="btn utama" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Unduh Aplikasi</a>`;
   } else if (isIos) {
     bodyHTML = `<div class="install-steps">
-      <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>Share (⬆)</b> di bagian bawah atau atas layar <b>Safari</b>.</span></div>
-      <div class="install-step-row"><span class="install-step-num">2</span><span>Gulir lalu pilih <b>"Tambah ke Layar Utama" (Add to Home Screen)</b>, kemudian tekan <b>Tambah</b>.</span></div>
+      <div class="install-step-row"><span class="install-step-num">★</span><span>Untuk pengalaman bermain yang lebih baik di iPhone/iPad, ketuk <b>Share (⬆)</b> lalu pilih <b>Tambah ke Layar Utama</b> di Safari.</span></div>
     </div>`;
-  } else if (isAndroid) {
-    bodyHTML = `<div class="install-steps">
-      <div class="install-step-row"><span class="install-step-num">1</span><span>Tekan tombol <b>Download APK</b> di bawah untuk mengunduh aplikasi Android <b>RemiCekih.apk</b>.</span></div>
-      <div class="install-step-row"><span class="install-step-num">2</span><span>Buka file <b>RemiCekih.apk</b> yang selesai diunduh lalu tekan <b>Instal</b> (izinkan pasang aplikasi dari sumber ini jika diminta).</span></div>
-    </div>
-    <div class="install-hint-note">Atau lewat Chrome: ketuk ikon <b>titik tiga (⋮)</b> lalu pilih <b>Tambahkan ke layar utama</b>.</div>`;
-    primaryBtnHTML = `<a class="btn utama" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Download APK</a>`;
   } else {
     bodyHTML = `<div class="install-steps">
-      <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>titik tiga (⋮)</b> di pojok kanan atas Chrome (atau ikon install di kolom alamat Desktop).</span></div>
-      <div class="install-step-row"><span class="install-step-num">2</span><span>Pilih <b>"Tambahkan ke layar utama"</b> lalu tekan <b>Instal / Tambahkan</b>.</span></div>
-    </div>
-    <div class="install-hint-note">Jika tidak muncul di layar utama HP (Xiaomi/Oppo/Vivo), aktifkan izin <b>Pintasan layar utama</b> untuk Chrome di Setelan HP.</div>`;
+      <div class="install-step-row"><span class="install-step-num">★</span><span>Untuk pengalaman bermain yang lebih baik, lancar, dan layar penuh, unduh aplikasi <b>Remi Cekih</b>.</span></div>
+    </div>`;
+    primaryBtnHTML = (hasNative ? `<button type="button" class="btn" id="bInstallNow">Pasang Cepat</button>` : '')
+      + `<a class="btn utama" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Unduh Aplikasi</a>`;
   }
 
   modal.innerHTML = `<div class="modal-panel">
     <div class="ambil-head">
-      <b>Pasang Aplikasi</b>
+      <b>Unduh Aplikasi</b>
       <button type="button" class="pop-tutup" id="bInstallCloseX" aria-label="Tutup">✕</button>
     </div>
     <div class="install-card-head">
-      <img src="/icon-192.png?v=37" alt="Ikon Remi Cekih" class="install-app-icon">
+      <img src="/icon-192.png?v=37" alt="" class="install-app-icon" id="installAppIconImg">
       <div>
         <div style="font-size:1rem;font-weight:800;color:var(--text)">Remi Cekih</div>
-        <div class="kecil">Main layar penuh & lebih cepat dari Layar Utama</div>
+        <div class="kecil">Main layar penuh & lebih lancar</div>
       </div>
     </div>
     ${bodyHTML}
@@ -6834,6 +6820,13 @@ function bukaInstallModal() {
       ${primaryBtnHTML}
     </div>
   </div>`;
+  const iconEl = $('installAppIconImg');
+  if (iconEl) {
+    iconEl.onerror = () => {
+      iconEl.onerror = null;
+      iconEl.src = fallbackIconSvg;
+    };
+  }
   modal.classList.add('buka');
 
   $('bInstallCloseX').onclick = () => tutupInstallModal(true);
