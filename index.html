@@ -1658,20 +1658,21 @@
   .ingame-prof-section { margin-top: 10px; }
   .ingame-prof-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
   .ingame-prof-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
-  /* Splash Screen: kocok kartu */
+  /* Splash Screen: kocok kartu (aktif penuh di Windows & Mobile) */
   #splashScreen{
-    gap:clamp(12px,3.4vh,28px);
-    padding:max(16px,env(safe-area-inset-top)) 24px max(16px,env(safe-area-inset-bottom));
+    gap:clamp(10px,3vh,26px);
+    height:100dvh; max-height:100dvh; overflow:hidden;
+    padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
     background:radial-gradient(ellipse 75% 55% at 50% 44%,var(--felt-1) 0%,var(--felt-2) 52%,var(--bg) 100%);
     transition:opacity .45s ease,transform .45s ease;
   }
   #splashScreen::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(2,8,5,.55) 100%)}
   #splashScreen>*{position:relative;z-index:1}
   #splashScreen.sembunyi{transform:scale(1.04)}
-  #splashScreen .splash-title{font-size:clamp(1.4rem,4.6vh,1.9rem);letter-spacing:-.02em}
+  #splashScreen .splash-title{font-size:clamp(1.35rem,4.4vh,1.9rem);letter-spacing:-.02em}
 
-  .sp-stage{--spw:clamp(40px,min(13vw,14vh),80px);position:relative;width:calc(var(--spw)*3.6);height:calc(var(--spw)*1.95)}
-  .sp-deck,.sp-hero{position:absolute;left:50%;top:46%;width:var(--spw);height:calc(var(--spw)*1.4);transform:translate(-50%,-50%)}
+  .sp-stage{--spw:clamp(38px,min(12.5vw,13.5vh),78px);position:relative;width:min(calc(var(--spw)*3.6),92vw);height:calc(var(--spw)*2.05);overflow:visible}
+  .sp-deck,.sp-hero{position:absolute;left:50%;top:50%;width:var(--spw);height:calc(var(--spw)*1.4);transform:translate(-50%,-50%)}
 
   .sp-card,.sp-back{
     background-color:#7f1d1d;
@@ -1688,45 +1689,40 @@
     filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));
     transform:translateY(calc(var(--i)*-1.1px));
     transition:opacity .25s ease;
-    animation:sp-shuffle 2.2s cubic-bezier(.45,.05,.3,1) infinite;
-    animation-delay:calc((var(--n) - var(--i))*-50ms);
+    will-change:transform,opacity;
+    animation:sp-shuffle 1.85s cubic-bezier(.45,.05,.3,1) infinite;
+    animation-delay:calc((var(--n) - var(--i))*-42ms);
   }
   .sp-card:nth-child(odd){--s:-1}
   @keyframes sp-shuffle{
     0%,6%   {transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
-    26%     {transform:translate(calc(var(--s)*var(--spw)*1.15),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*9deg))}
-    50%     {transform:translate(calc(var(--s)*var(--spw)*1.15),calc(var(--i)*-1.1px - 5px)) rotate(calc(var(--s)*9deg))}
-    72%     {transform:translate(calc(var(--s)*var(--spw)*.18),calc(var(--i)*-1.1px - 32px)) rotate(calc(var(--s)*3deg))}
+    26%     {transform:translate(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*9deg))}
+    50%     {transform:translate(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px - 5px)) rotate(calc(var(--s)*9deg))}
+    72%     {transform:translate(calc(var(--s)*var(--spw)*.16),calc(var(--i)*-1.1px - 26px)) rotate(calc(var(--s)*3deg))}
     86%,100%{transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
   }
-  .sp-shadow{position:absolute;left:50%;bottom:6%;width:calc(var(--spw)*1.1);height:calc(var(--spw)*.2);transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:sp-spread 2.2s cubic-bezier(.45,.05,.3,1) infinite}
+  .sp-shadow{position:absolute;left:50%;bottom:6%;width:calc(var(--spw)*1.1);height:calc(var(--spw)*.2);transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:sp-spread 1.85s cubic-bezier(.45,.05,.3,1) infinite}
   @keyframes sp-spread{
     0%,6%,86%,100%{transform:translateX(-50%) scaleX(1);opacity:.9}
-    26%,50%{transform:translateX(-50%) scaleX(2.8);opacity:.6}
+    26%,50%{transform:translateX(-50%) scaleX(2.7);opacity:.6}
   }
 
-  .sp-hero{opacity:0;transform:translate(-50%,-50%) scale(.9);perspective:800px;transition:opacity .25s ease,transform .5s cubic-bezier(.2,1,.3,1)}
-  .sp-hero-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.45,.05,.2,1) .25s}
+  .sp-hero{opacity:0;transform:translate(-50%,-50%) scale(.9);perspective:800px;transition:opacity .25s ease,transform .5s cubic-bezier(.2,1,.3,1);will-change:transform,opacity}
+  .sp-hero-in{position:relative;width:100%;height:100%;transform:rotateY(0deg);transform-style:preserve-3d;transition:transform .58s cubic-bezier(.45,.05,.2,1) .18s;will-change:transform}
   .sp-face{position:absolute;inset:0;border-radius:calc(var(--spw)*.08);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
   .sp-front{transform:rotateY(180deg);background:#fff;border:1.5px solid #cbd5e1}
   .sp-front svg{display:block;width:100%;height:100%}
   #splashScreen.finish .sp-card{opacity:0}
-  #splashScreen.finish .sp-hero{opacity:1;transform:translate(-50%,-50%) scale(1.08);filter:drop-shadow(0 0 16px rgba(98,223,125,.45))}
+  #splashScreen.finish .sp-hero{opacity:1;transform:translate(-50%,-50%) scale(1.08);filter:drop-shadow(0 0 14px rgba(98,223,125,.42))}
   #splashScreen.finish .sp-hero-in{transform:rotateY(180deg)}
 
-  .sp-loader{width:min(260px,72vw)}
+  .sp-loader{width:min(260px,78vw)}
   .sp-track{height:4px;border-radius:999px;background:var(--surface-2);overflow:hidden}
   .sp-track i{display:block;height:100%;width:0;border-radius:inherit;background:var(--accent-bright);position:relative;overflow:hidden}
   .sp-track i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-100%);animation:sp-shine 1.3s linear infinite}
   @keyframes sp-shine{to{transform:translateX(100%)}}
   .sp-meta{display:flex;justify-content:space-between;align-items:baseline;margin-top:9px;font-size:.78rem;color:var(--muted)}
   .sp-meta b{font:700 .78rem "IBM Plex Mono",ui-monospace,monospace;color:var(--accent-bright);font-variant-numeric:tabular-nums}
-
-  @media (prefers-reduced-motion:reduce){
-    .sp-card,.sp-shadow,.sp-track i::after{animation:none}
-    .sp-card{transform:translate(calc(var(--s)*var(--spw)*.3),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*4deg))}
-    .sp-hero,.sp-hero-in{transition-duration:.01s}
-  }
   /* Animasi kocok & bagi di tengah meja */
   .deal-shuffle-deck {
     position: fixed; left: 0; top: 0; pointer-events: none; z-index: 94;
@@ -3519,7 +3515,7 @@ let _roomSplashShownAt = 0, _roomSplashTimer = null;
 function initWebSplash() {
   const sp = $('splashScreen');
   if (!sp) return;
-  const MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 1800;
+  const MIN_MS = 2000;
   const MAX_MS = 5000;
   const STEPS = [[35, 'Mengocok kartu...'], [70, 'Menyiapkan meja...'], [101, 'Membagikan kartu...']];
   const fill = $('spFill'), pctEl = $('spPct'), msgEl = $('spMsg');
@@ -3561,7 +3557,7 @@ function initWebSplash() {
     if (p >= 100) {
       msgEl.textContent = 'Siap main!';
       sp.classList.add('finish');
-      setTimeout(hide, 1150);
+      setTimeout(hide, 1350);
       return;
     }
     requestAnimationFrame(tick);
