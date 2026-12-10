@@ -4679,10 +4679,16 @@ function sambungWS(onOpenFn) {
             myPendingTakeHand = [];
             const takenItems = oldDiscardCardPts.slice(newDiscard.length);
             const reversedTaken = takenItems.slice().reverse();
-            const targetEl = takerIdx === S.me
+            const takerPlayer = (S.players || [])[takerIdx];
+            const lastMeld = (takerPlayer && takerPlayer.melds && takerPlayer.melds.length)
+              ? takerPlayer.melds[takerPlayer.melds.length - 1]
+              : [];
+            const meldCardIds = new Set(lastMeld.map((c) => c.id));
+            const meldTargetEl = takerIdx === S.me
               ? (document.querySelector('#melds .grup:last-child') || getSeatEl(takerIdx))
               : getSeatEl(takerIdx);
-            const toPt = pusatRect(targetEl, cw, ch);
+            const meldPt = pusatRect(meldTargetEl, cw, ch);
+            const seatPt = pusatRect(getSeatEl(takerIdx), cw, ch);
             if (handItems.length > 0) {
               handItems.forEach((item, idx) => {
                 setTimeout(() => {
@@ -4695,10 +4701,26 @@ function sambungWS(onOpenFn) {
             }
             const baseDelay = handItems.length > 0 ? (210 + (handItems.length - 1) * 45) : 0;
             reversedTaken.forEach((item, idx) => {
+              const isInMeld = meldCardIds.has(item.card.id);
+              const handCardEl = (!isInMeld && takerIdx === S.me)
+                ? document.querySelector(`#tangan .card[data-id="${item.card.id}"]`)
+                : null;
+              if (handCardEl) handCardEl.style.opacity = '0';
+              const destPt = isInMeld
+                ? meldPt
+                : (takerIdx === S.me ? pusatRect(handCardEl || $('tangan'), cw, ch) : seatPt);
+              const targetRot = handCardEl ? (parseFloat(handCardEl.style.getPropertyValue('--rot')) || 0) : 0;
               setTimeout(() => {
-                terbangKartu(item.card, item.pt, toPt, {
-                  duration: 340, holdMs: 120, highlight: true,
-                  rot0: ((idx % 3) - 1) * 5, rot1: 0, scale0: 1.14, scale1: takerIdx === S.me ? 0.96 : 0.88, arc: 28
+                terbangKartu(item.card, item.pt, destPt, {
+                  duration: 340,
+                  holdMs: isInMeld ? 120 : 0,
+                  highlight: true,
+                  rot0: ((idx % 3) - 1) * 5,
+                  rot1: targetRot,
+                  scale0: 1.14,
+                  scale1: isInMeld ? (takerIdx === S.me ? 0.96 : 0.88) : (takerIdx === S.me ? 1 : 0.85),
+                  arc: 28,
+                  onLand: () => { if (handCardEl) handCardEl.style.opacity = ''; }
                 });
               }, baseDelay + idx * 65);
             });
