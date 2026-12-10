@@ -1,4 +1,4 @@
-const CACHE_NAME = 'remi-cekih-v18';
+const CACHE_NAME = 'remi-cekih-v19';
 const STATIC_ASSETS = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
