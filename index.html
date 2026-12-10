@@ -2245,10 +2245,10 @@ initListbox();
 
 // ---------- Logika Lokal, Prioritas Seri & Susunan ----------
 let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer, autoDir = 'seri', manualOrder = [], dragId = null, dropPlan = null;
-let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, myPendingDiscard = null, myPendingMelds = [];
+let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, lastPhase = 'lobby', myPendingDiscard = null, myPendingMelds = [];
 let sessionInfo = null, manualLeave = false, reconnectTimer = null, reconnectAttempts = 0, autoRejoiningOnBoot = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
 const hiddenHandIds = new Set();
-let hideAllHandsForDeal = false;
+let hideAllHandsForDeal = false, dealAnimSeq = 0;
 const SO = { S:0, H:1, D:2, C:3 };
 
 function sortMeldCardsLokal(cards) {
@@ -2729,6 +2729,7 @@ function terbangKartu(cardObj, fromPt, toPt, opts = {}) {
 }
 
 function animasiBagiKartu(extraCardForMe = null) {
+  const myDealSeq = ++dealAnimSeq;
   const { cw, ch } = getCardMetrics();
   const centerPt = pusatRect($('pusat'), cw, ch);
   const deckElInit = document.querySelector('#pusat .tumpuk');
@@ -2765,7 +2766,7 @@ function animasiBagiKartu(extraCardForMe = null) {
       const delay = SHUFFLE_MS + idx * DEAL_STEP_MS;
       idx++;
       setTimeout(() => {
-        if (!shuffleDeck.isConnected) return;
+        if (myDealSeq !== dealAnimSeq || !shuffleDeck.isConnected) return;
         const cardId = (s === viewMe && !S.isSpectator && seatCards[s][putaran]) ? seatCards[s][putaran].dataset?.id : null;
         const liveTarget = cardId
           ? (document.querySelector(`#tangan .card[data-id="${cardId}"]`) || seatCards[s][putaran])
@@ -2809,6 +2810,7 @@ function animasiBagiKartu(extraCardForMe = null) {
   // 3. Kembalikan tumpukan sisa dari tengah ke tempat Deck
   const returnAt = SHUFFLE_MS + TOTAL_DEAL * DEAL_STEP_MS + 100;
   setTimeout(() => {
+    if (myDealSeq !== dealAnimSeq) return;
     const deckNow = document.querySelector('#pusat .tumpuk');
     if (shuffleDeck.isConnected) {
       const deckRect = deckNow ? deckNow.getBoundingClientRect() : null;
@@ -2819,6 +2821,7 @@ function animasiBagiKartu(extraCardForMe = null) {
       shuffleDeck.style.transform = `translate3d(${toDeckPt.x.toFixed(1)}px, ${toDeckPt.y.toFixed(1)}px, 0) scale(${returnScale.toFixed(3)})`;
     }
     setTimeout(() => {
+      if (myDealSeq !== dealAnimSeq) return;
       const liveDeck = document.querySelector('#pusat .tumpuk');
       if (liveDeck) liveDeck.classList.remove('deal-hidden');
       if (shuffleDeck.isConnected) {
@@ -2840,6 +2843,7 @@ function animasiBagiKartu(extraCardForMe = null) {
   // 4. Kartu ke-8 (giliran pertama) ditarik dari Deck setelah Deck kembali ke tempatnya
   if (extraCardForMe) {
     setTimeout(() => {
+      if (myDealSeq !== dealAnimSeq) return;
       const deckNowPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
       const extraEl = document.querySelector(`#tangan .card[data-id="${extraCardForMe.id}"]`);
       const targetRot = extraEl ? (parseFloat(extraEl.style.getPropertyValue('--rot')) || 0) : 0;
@@ -4187,6 +4191,7 @@ function sambungWS(onOpenFn) {
       const oldTurn = S.turn;
       const oldDeck = lastDeckCount;
       const oldRound = lastRound;
+      const oldPhase = lastPhase;
       const wasPlay = S.phase === 'play';
       const wasMyTurn = wasPlay && S.turn === S.me;
 
@@ -4215,7 +4220,8 @@ function sambungWS(onOpenFn) {
 
       const newDiscard = S.discard || [];
       const newDead = S.deadCards || [];
-      const roundChanged = S.phase === 'play' && S.round !== oldRound;
+      const roundChanged = S.phase === 'play' && (S.round !== oldRound || oldPhase !== 'play');
+      if (S.phase !== 'play') { hideAllHandsForDeal = false; dealAnimSeq++; }
       const isDeckDraw = !roundChanged && S.round === oldRound && S.phase === 'play' && newDiscard.length === oldDiscard.length && newDead.length === oldDead.length && S.deck < oldDeck;
       const drawerIdx = isDeckDraw ? S.turn : -1;
       const addedCard = (isDeckDraw && drawerIdx === S.me)
@@ -4244,6 +4250,7 @@ function sambungWS(onOpenFn) {
       prevHandIds = new Set(S.hand.map(c => c.id));
       lastDeckCount = S.deck;
       lastRound = S.round;
+      lastPhase = S.phase;
 
       render();
       syncRtcPeers();
@@ -5309,16 +5316,6 @@ function buangKartuById(chosenId, srcPt = null) {
     kirim({ t:'discard', id: chosenId });
   };
 
-  if (S.hand.length - 1 > 7) {
-    const sisaTangan = S.hand.filter(c => c.id !== chosenId);
-    const { tags } = hitungEstimasiTangan(urutan(sisaTangan), (S.players[S.me] || {}).melds || []);
-    if (tags.some(t => t >= 0)) {
-      return bukaModalKonfirm(
-        `Setelah membuang kartu ini, kartu di tanganmu masih ${sisaTangan.length} (> 7) dan akan dikocok tertutup untuk dibuang ke Kartu Mati (kena denda), padahal masih ada kombinasi di tangan yang bisa diturunkan.`,
-        execDiscard
-      );
-    }
-  }
   execDiscard();
 }
 
@@ -6222,10 +6219,12 @@ function tampilModalHasil() {
 // ---------- Tombol Aksi ----------
 $('bDeck').onclick = tarikDariDeck;
 $('bBuang').onclick = () => {
+  if (hideAllHandsForDeal) return;
   if (!depth) return pesan('Klik dulu kartu buangan yang mau diambil.');
   bukaModalAmbil(depth, ids());
 };
 $('bTurun').onclick = () => {
+  if (hideAllHandsForDeal) return;
   const { cw, ch } = getCardMetrics();
   myPendingMelds = ids().map((id) => {
     const el = document.querySelector(`#tangan .card[data-id="${id}"]`);
@@ -6234,6 +6233,7 @@ $('bTurun').onclick = () => {
   pendingClearSel = true; kirim({ t:'meld', ids:ids() });
 };
 $('bDiscard').onclick = () => {
+  if (hideAllHandsForDeal) return;
   if (S.step === 'act' && S.hand.length > 0 && S.hand.every((c) => c.rank === 0)) {
     bunyi('klik');
     sel.clear();
@@ -6256,6 +6256,7 @@ $('bDiscard').onclick = () => {
   buangKartuById(chosenId, pusatRect(srcEl || $('tangan'), cw, ch));
 };
 $('bToom').onclick = () => {
+  if (hideAllHandsForDeal) return;
   const purpleIds = S.purpleIds || [];
   if (purpleIds.length > 0) {
     const targetId = selectedPurpleId || purpleIds[0];
@@ -6266,6 +6267,7 @@ $('bToom').onclick = () => {
   pendingClearSel = true; kirim({ t:'ngetoom', id:ids()[0] });
 };
 $('bCekih').onclick = () => {
+  if (hideAllHandsForDeal) return;
   bunyi('cekih');
   const validCands = (S.cekihInfo && Array.isArray(S.cekihInfo.cekihDiscardIds)) ? S.cekihInfo.cekihDiscardIds : [];
   const picked = sel.size === 1 ? ids()[0] : undefined;
