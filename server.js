@@ -232,9 +232,28 @@ function clearRoomTimers(room) {
   clearTimeout(room.botCekihTimer);
   clearTimeout(room.nextRoundTimer);
   clearTimeout(room.emptyCleanupTimer);
+  room.emptyCleanupTimer = null;
   room.dealUntil = 0;
   if (Array.isArray(room.players)) {
     room.players.forEach((pl) => { if (pl) clearTimeout(pl.lobbyDisconnectTimer); });
+  }
+}
+
+function closeRoom(room, reasonMsg = 'Room ditutup karena sudah tidak ada pemain.') {
+  if (!room) return;
+  clearRoomTimers(room);
+  if (Array.isArray(room.spectators) && room.spectators.length) {
+    for (const sp of room.spectators) {
+      if (!sp || !sp.ws) continue;
+      sp.ws._spectateRoom = null;
+      if (sp.ws.readyState === WebSocket.OPEN) {
+        try { sp.ws.send(JSON.stringify({ t: 'room_closed', msg: reasonMsg })); } catch {}
+      }
+    }
+    room.spectators = [];
+  }
+  if (rooms.delete(room.code)) {
+    broadcastPresence();
   }
 }
 
@@ -873,8 +892,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
       clearTimeout(p.lobbyDisconnectTimer);
       room.players[idx] = null;
       if (!room.players.some((pl) => pl && !pl.isBot)) {
-        clearRoomTimers(room);
-        rooms.delete(room.code);
+        closeRoom(room);
       } else {
         if (p.token && p.token === room.hostToken) {
           const nextHuman = room.players.find((pl) => pl && !pl.isBot && pl.token);
@@ -896,8 +914,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
         if (curIdx !== -1 && !p.ws) {
           room.players[curIdx] = null;
           if (!room.players.some((pl) => pl && !pl.isBot)) {
-            clearRoomTimers(room);
-            rooms.delete(room.code);
+            closeRoom(room);
           } else {
             if (p.token && p.token === room.hostToken) {
               const nextHuman = room.players.find((pl) => pl && !pl.isBot && pl.token);
@@ -906,6 +923,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
             const msg = `${origName} terputus terlalu lama dan keluar dari meja.`;
             room.log = msg;
             broadcast(room);
+            broadcastPresence();
           }
         }
       }, 45000);
@@ -913,8 +931,7 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
         clearTimeout(room.emptyCleanupTimer);
         room.emptyCleanupTimer = setTimeout(() => {
           if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
-            clearRoomTimers(room);
-            rooms.delete(room.code);
+            closeRoom(room);
           }
         }, 45000);
       }
@@ -927,15 +944,13 @@ function detachSocketFromRoom(ws, reason = 'disconnect') {
     p.name = `Bot ${origName}`.slice(0, 12);
     if (!room.players.some((pl) => pl && !pl.isBot)) {
       if (reason === 'leave') {
-        clearRoomTimers(room);
-        rooms.delete(room.code);
+        closeRoom(room);
       } else {
         // Grace period 60 detik saat semua pemain manusia terputus agar masih bisa reconnect
         clearTimeout(room.emptyCleanupTimer);
         room.emptyCleanupTimer = setTimeout(() => {
           if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
-            clearRoomTimers(room);
-            rooms.delete(room.code);
+            closeRoom(room);
           }
         }, 60000);
       }
@@ -1616,6 +1631,10 @@ function handleMessage(ws, raw) {
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
+    if (!room.players.some((pl) => pl && !pl.isBot) && !room.emptyCleanupTimer) {
+      closeRoom(room);
+      continue;
+    }
     if (room.phase !== 'play' || !room.deadline || now < room.deadline) continue;
     if (room.dealUntil && now < room.dealUntil) continue;
     const cur = room.players[room.turn];
@@ -1718,6 +1737,7 @@ function getPublicRoomsList() {
   const list = [];
   for (const room of rooms.values()) {
     const humanCount = room.players.filter((pl) => pl && !pl.isBot).length;
+    if (humanCount === 0) continue;
     const botCount = room.players.filter((pl) => pl && pl.isBot).length;
     const totalSeats = room.players.filter(Boolean).length;
     const hostPl = room.players.find((pl) => pl && !pl.isBot && pl.token === room.hostToken) || room.players.find((pl) => pl && !pl.isBot) || room.players.find(Boolean);
