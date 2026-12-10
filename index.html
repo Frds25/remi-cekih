@@ -1727,6 +1727,25 @@
     .sp-card{transform:translate(calc(var(--s)*var(--spw)*.3),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*4deg))}
     .sp-hero,.sp-hero-in{transition-duration:.01s}
   }
+  /* Animasi kocok & bagi di tengah meja */
+  .deal-shuffle-deck {
+    position: fixed; left: 0; top: 0; pointer-events: none; z-index: 94;
+    will-change: transform, opacity;
+    transition: transform .38s cubic-bezier(0.22, 1, 0.36, 1), opacity .2s ease;
+  }
+  .deal-shuffle-deck .sp-card {
+    animation: deal-shuffle 1.05s cubic-bezier(.45,.05,.3,1) 1 forwards;
+    animation-delay: calc((var(--n) - var(--i)) * -28ms);
+  }
+  @keyframes deal-shuffle {
+    0%, 6%   { transform: translate(0, calc(var(--i) * -1.1px)) rotate(0deg); }
+    30%      { transform: translate(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px)) rotate(calc(var(--s) * 8deg)); }
+    56%      { transform: translate(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px - 5px)) rotate(calc(var(--s) * 8deg)); }
+    80%      { transform: translate(calc(var(--s) * var(--spw) * 0.16), calc(var(--i) * -1.1px - 22px)) rotate(calc(var(--s) * 2.5deg)); }
+    96%, 100%{ transform: translate(0, calc(var(--i) * -1.1px)) rotate(0deg); }
+  }
+  .tumpuk { transition: transform .16s ease, opacity .22s ease; }
+  .tumpuk.deal-hidden { opacity: 0 !important; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -2712,11 +2731,12 @@ function terbangKartu(cardObj, fromPt, toPt, opts = {}) {
 }
 
 function animasiBagiKartu(extraCardForMe = null) {
-  const deckEl = document.querySelector('#pusat .tumpuk') || $('pusat');
   const { cw, ch } = getCardMetrics();
-  const fromPt = pusatRect(deckEl, cw, ch);
-  const myCardEls = [...document.querySelectorAll('#tangan .card')];
+  const centerPt = pusatRect($('pusat'), cw, ch);
+  const deckElInit = document.querySelector('#pusat .tumpuk');
+  if (deckElInit) deckElInit.classList.add('deal-hidden');
 
+  const myCardEls = [...document.querySelectorAll('#tangan .card')];
   const viewMe = S.isSpectator ? 0 : S.me;
   const seatCards = [0, 1, 2, 3].map((s) => {
     if (s === viewMe) return S.isSpectator ? [...document.querySelectorAll('#tangan .mb')] : myCardEls;
@@ -2726,12 +2746,28 @@ function animasiBagiKartu(extraCardForMe = null) {
     return backs;
   });
 
+  // 1. Munculkan tumpukan kocok di tengah meja (gaya splash screen)
+  const shuffleDeck = document.createElement('div');
+  shuffleDeck.className = 'deal-shuffle-deck';
+  shuffleDeck.style.setProperty('--spw', `${cw}px`);
+  shuffleDeck.style.width = `${cw}px`;
+  shuffleDeck.style.height = `${ch}px`;
+  shuffleDeck.style.transform = `translate3d(${centerPt.x.toFixed(1)}px, ${centerPt.y.toFixed(1)}px, 0)`;
+  shuffleDeck.innerHTML = Array.from({ length: 8 }, (_, i) => `<i class="sp-card" style="--i:${i}"></i>`).join('');
+  $('terbangLayer').appendChild(shuffleDeck);
+
+  const SHUFFLE_MS = 1050;
+  const DEAL_STEP_MS = 36;
+  const TOTAL_DEAL = 28;
+
+  // 2. Setelah selesai mengocok, bagikan 1 per 1 ke seluruh pemain dari tengah
   let idx = 0;
   for (let putaran = 0; putaran < 7; putaran++) {
     for (let s = 0; s < 4; s++) {
-      const delay = idx * 42;
+      const delay = SHUFFLE_MS + idx * DEAL_STEP_MS;
       idx++;
       setTimeout(() => {
+        if (!shuffleDeck.isConnected) return;
         const cardId = (s === viewMe && !S.isSpectator && seatCards[s][putaran]) ? seatCards[s][putaran].dataset?.id : null;
         const liveTarget = cardId
           ? (document.querySelector(`#tangan .card[data-id="${cardId}"]`) || seatCards[s][putaran])
@@ -2741,13 +2777,13 @@ function animasiBagiKartu(extraCardForMe = null) {
           ? parseFloat(liveTarget.style.getPropertyValue('--rot')) || 0
           : (s - 1.5) * 10;
         const cardData = cardId ? S.hand.find((c) => c.id === cardId) : null;
-        terbangKartu(null, fromPt, toPt, {
-          duration: 420,
-          rot0: -12,
+        terbangKartu(null, centerPt, toPt, {
+          duration: 380,
+          rot0: -8,
           rot1: targetRot,
-          scale0: 0.94,
+          scale0: 0.96,
           scale1: (s === viewMe && !S.isSpectator) ? 1 : 0.65,
-          arc: 24,
+          arc: 22,
           flipToCard: (s === viewMe && !S.isSpectator) ? cardData : null,
           onLand: () => {
             if (cardId) {
@@ -2772,27 +2808,47 @@ function animasiBagiKartu(extraCardForMe = null) {
     }
   }
 
+  // 3. Kembalikan tumpukan sisa dari tengah ke tempat Deck
+  const returnAt = SHUFFLE_MS + TOTAL_DEAL * DEAL_STEP_MS + 100;
   setTimeout(() => {
-    hideAllHandsForDeal = false;
-    const extraId = extraCardForMe ? extraCardForMe.id : null;
-    for (const id of [...hiddenHandIds]) {
-      if (id !== extraId) hiddenHandIds.delete(id);
+    const deckNow = document.querySelector('#pusat .tumpuk');
+    if (shuffleDeck.isConnected) {
+      const deckRect = deckNow ? deckNow.getBoundingClientRect() : null;
+      const toDeckPt = deckRect && deckRect.width > 0
+        ? { x: deckRect.left + (deckRect.width - cw) / 2, y: deckRect.top + (deckRect.height - ch) / 2 }
+        : pusatRect($('pusat'), cw, ch);
+      const returnScale = deckRect && deckRect.width > 0 ? Math.max(0.55, Math.min(1, deckRect.width / cw)) : 0.72;
+      shuffleDeck.style.transform = `translate3d(${toDeckPt.x.toFixed(1)}px, ${toDeckPt.y.toFixed(1)}px, 0) scale(${returnScale.toFixed(3)})`;
     }
-    document.querySelectorAll('#tangan .card.sedang-terbang').forEach((el) => {
-      if (!hiddenHandIds.has(el.dataset.id)) el.classList.remove('sedang-terbang');
-    });
-  }, 28 * 42 + 460);
+    setTimeout(() => {
+      const liveDeck = document.querySelector('#pusat .tumpuk');
+      if (liveDeck) liveDeck.classList.remove('deal-hidden');
+      if (shuffleDeck.isConnected) {
+        shuffleDeck.style.opacity = '0';
+        setTimeout(() => shuffleDeck.remove(), 220);
+      }
+      hideAllHandsForDeal = false;
+      const extraId = extraCardForMe ? extraCardForMe.id : null;
+      for (const id of [...hiddenHandIds]) {
+        if (id !== extraId) hiddenHandIds.delete(id);
+      }
+      document.querySelectorAll('#tangan .card.sedang-terbang').forEach((el) => {
+        if (!hiddenHandIds.has(el.dataset.id)) el.classList.remove('sedang-terbang');
+      });
+    }, 380);
+  }, returnAt);
 
+  // 4. Kartu ke-8 (giliran pertama) ditarik dari Deck setelah Deck kembali ke tempatnya
   if (extraCardForMe) {
     setTimeout(() => {
       const deckNowPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
       const extraEl = document.querySelector(`#tangan .card[data-id="${extraCardForMe.id}"]`);
       const targetRot = extraEl ? (parseFloat(extraEl.style.getPropertyValue('--rot')) || 0) : 0;
       terbangKartu(null, deckNowPt, pusatRect(extraEl || getSeatEl(S.me), cw, ch), {
-        duration: 600,
+        duration: 520,
         rot0: -10,
         rot1: targetRot,
-        arc: 34,
+        arc: 30,
         flipToCard: extraCardForMe,
         onLand: () => {
           hiddenHandIds.delete(extraCardForMe.id);
@@ -2804,10 +2860,9 @@ function animasiBagiKartu(extraCardForMe = null) {
         }
       });
       bunyi('tarik');
-    }, 1260);
+    }, returnAt + 420);
   }
 }
-
 function animasiKocokBalikTangan() {
   const cards = [...document.querySelectorAll('#tangan .card')];
   cards.forEach((c, idx) => {
@@ -5021,7 +5076,7 @@ function render() {
       <div class="kartu-mati-row ${deadList.length > 4 ? 'padat' : ''}">${deadCardsHTML}</div>
     </div>`;
     $('pusat').innerHTML = `<div class="deckrow">
-        <div class="tumpuk ${bisaTarikDeck ? 'bisa-tarik' : ''}" title="${bisaTarikDeck ? 'Klik untuk ambil kartu dari Deck' : 'Tumpukan Deck'}"><i class="mb"></i><i class="mb"></i><i class="mb"></i><b>DECK • ${S.deck}</b></div>
+        <div class="tumpuk ${bisaTarikDeck ? 'bisa-tarik' : ''} ${hideAllHandsForDeal ? 'deal-hidden' : ''}" title="${bisaTarikDeck ? 'Klik untuk ambil kartu dari Deck' : 'Tumpukan Deck'}"><i class="mb"></i><i class="mb"></i><i class="mb"></i><b>DECK • ${S.deck}</b></div>
         ${deadHTML}
       </div>
       <div class="ular-wrap">
