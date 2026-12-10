@@ -2248,7 +2248,7 @@ let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer,
 let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, lastPhase = 'lobby', myPendingDiscard = null, myPendingMelds = [];
 let sessionInfo = null, manualLeave = false, reconnectTimer = null, reconnectAttempts = 0, autoRejoiningOnBoot = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
 const hiddenHandIds = new Set();
-let hideAllHandsForDeal = false, dealAnimSeq = 0;
+let hideAllHandsForDeal = false, dealAnimSeq = 0, dealUnlockTimer = null;
 const SO = { S:0, H:1, D:2, C:3 };
 
 function sortMeldCardsLokal(cards) {
@@ -4221,7 +4221,20 @@ function sambungWS(onOpenFn) {
       const newDiscard = S.discard || [];
       const newDead = S.deadCards || [];
       const roundChanged = S.phase === 'play' && (S.round !== oldRound || oldPhase !== 'play');
-      if (S.phase !== 'play') { hideAllHandsForDeal = false; dealAnimSeq++; }
+      if (S.phase !== 'play') {
+        hideAllHandsForDeal = false;
+        dealAnimSeq++;
+        clearTimeout(dealUnlockTimer);
+      } else if (!roundChanged && S.dealRemainingMs > 0) {
+        hideAllHandsForDeal = true;
+        clearTimeout(dealUnlockTimer);
+        dealUnlockTimer = setTimeout(() => {
+          if (!document.querySelector('#terbangLayer .deal-shuffle-deck')) {
+            hideAllHandsForDeal = false;
+            render();
+          }
+        }, S.dealRemainingMs + 80);
+      }
       const isDeckDraw = !roundChanged && S.round === oldRound && S.phase === 'play' && newDiscard.length === oldDiscard.length && newDead.length === oldDead.length && S.deck < oldDeck;
       const drawerIdx = isDeckDraw ? S.turn : -1;
       const addedCard = (isDeckDraw && drawerIdx === S.me)
