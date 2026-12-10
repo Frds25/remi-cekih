@@ -6903,6 +6903,7 @@ render();
 let _updateCountdownTimer = null;
 function restartWebUntukUpdate() {
   window._countdownFinishedWaitingServer = false;
+  try { sessionStorage.setItem('remi_just_restarted_at', String(Date.now())); } catch {}
   let overlay = $('updateCountdownBanner');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -6958,6 +6959,13 @@ if ('serviceWorker' in navigator) {
   let _hadSwController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!_hadSwController) { _hadSwController = true; return; }
+    try {
+      const justAt = Number(sessionStorage.getItem('remi_just_restarted_at') || 0);
+      if (justAt && (Date.now() - justAt) < 25000) {
+        sessionStorage.removeItem('remi_just_restarted_at');
+        return;
+      }
+    } catch {}
     window._newServerReady = true;
     if (window._countdownFinishedWaitingServer) {
       restartWebUntukUpdate();
