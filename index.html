@@ -380,8 +380,12 @@
   #pusat::-webkit-scrollbar-track { background: transparent; }
   #pusat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 999px; }
   #felt.dalam-lobby #tangan, #felt.dalam-lobby #melds { display: none; }
-  #felt.dalam-lobby #pusat { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 6px 2px; overflow-y: auto; overflow-x: hidden; }
-  #felt.dalam-lobby #saya { padding: 6px 12px; }
+  #felt.dalam-lobby #seat1, #felt.dalam-lobby #seat2, #felt.dalam-lobby #seat3, #felt.dalam-lobby #saya { display: none; }
+  #felt.dalam-lobby #pusat {
+    grid-column: 1 / -1; grid-row: 1 / -1; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    padding: clamp(8px, 1.6vh, 18px) clamp(8px, 1.6vw, 18px); overflow-y: auto; overflow-x: hidden;
+  }
   .deckrow { order: 2; align-self: flex-end; display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; max-width: 100%; flex: 0 0 auto; margin-top: 2px; }
   .ular-wrap { order: 1; }
   .tumpuk { position: relative; width: calc(var(--mw)*1.18 + 6px); height: calc(var(--mw)*1.55); margin-bottom: 10px; flex: none; transition: transform .16s ease; }
@@ -440,12 +444,12 @@
 
   /* Waiting Room Placard (Redesigned) */
   .lobby-placard-wrap {
-    width: min(920px, 100%); max-width: 100%; margin: 0 auto; flex-shrink: 0;
-    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
-    gap: 12px; align-items: stretch;
+    width: min(1024px, 100%); max-width: 100%; margin: 0 auto; flex-shrink: 0;
+    display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 14px; align-items: stretch;
   }
   .lobby-placard-wrap.single-col {
-    width: min(560px, 100%); grid-template-columns: 1fr;
+    width: min(600px, 100%); grid-template-columns: 1fr;
   }
   @media (max-width: 860px) {
     .lobby-placard-wrap { grid-template-columns: 1fr; width: min(560px, 100%); }
@@ -859,6 +863,7 @@
   @media (max-width: 780px) { .panel-head { margin: -16px -16px 2px; padding: 12px 16px; } }
 
   @media (max-width: 780px) {
+    #felt.dalam-lobby #pusat { justify-content: flex-start; padding: 8px 6px; }
     .lobby-nav { padding: 10px 14px; }
     .lobby-main { grid-template-columns: 1fr; padding: 12px 14px 24px; gap: 12px; }
     .lobby-col-left, .lobby-col-right, .lobby-side { display: contents; }
@@ -1195,7 +1200,7 @@
   }
 
   @media (min-width: 620px) and (max-height: 520px) and (orientation: landscape), (min-width: 620px) and (max-height: 460px) {
-    .lobby-placard-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr); width: 100%; }
+    .lobby-placard-wrap { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); width: 100%; }
     .lobby-placard-wrap.single-col { grid-template-columns: 1fr; width: min(560px, 100%); }
   }
 
@@ -1326,13 +1331,39 @@
     padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
     border: 1px solid var(--border); font-size: .78rem;
   }
-  .online-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-  .online-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.22); }
+  .online-info {
+    display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;
+    cursor: pointer; border-radius: 6px; padding: 2px 4px; margin: -2px -4px;
+    transition: background .12s ease;
+  }
+  .online-info:hover { background: rgba(255,255,255,0.05); }
+  .online-av-wrap { position: relative; width: 34px; height: 34px; flex: none; }
+  .online-av {
+    width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+    display: grid; place-items: center;
+    background: var(--surface-3, #30372f); border: 1.5px solid var(--border-strong);
+    color: var(--text); font-size: .78rem; font-weight: 700;
+  }
+  .online-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .online-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex: none;
+    background: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.22);
+  }
+  .online-av-wrap .online-dot {
+    position: absolute; bottom: -1px; right: -1px;
+    border: 2px solid var(--surface-2); box-shadow: none; width: 10px; height: 10px;
+  }
   .online-dot.waiting { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,.22); }
   .online-dot.playing { background: #64748b; box-shadow: none; }
   .online-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .online-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .online-sub { font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .online-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+  .btn-online-prof {
+    padding: 4px 8px; border-radius: 6px; font-size: .7rem; font-weight: 600;
+    background: var(--surface-low); color: var(--text); border: 1px solid var(--border-strong); cursor: pointer;
+  }
+  .btn-online-prof:hover { border-color: var(--accent-bright); color: var(--accent-bright); }
   .btn-invite {
     flex: none; padding: 4px 10px; border-radius: 6px; font-size: .72rem; font-weight: 600;
     background: var(--accent); color: #fff; border: none; cursor: pointer;
@@ -3408,20 +3439,28 @@ function renderOnlineLists() {
     }
     return `<div class="online-list">${others.map((u) => {
       const dotCls = u.status === 'playing' ? 'playing' : (u.status === 'waiting' ? 'waiting' : '');
-      const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'spectating' ? 'Menonton' : (u.status === 'waiting' ? 'Di Meja' : 'Di Lobby'));
+      const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'spectating' ? 'Menonton' : (u.status === 'waiting' ? (u.roomCode ? `Di Meja #${esc(u.roomCode)}` : 'Di Meja') : 'Di Lobby'));
       const sub = u.hasName ? `${u.device} • ${stTxt}` : `Belum isi nama • ${stTxt}`;
       const sameRoom = S.code && u.roomCode === S.code;
       const canInv = !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
       const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'In Game' : 'Undang');
+      const initChar = esc(([...String(u.label || '?')][0] || '?').toUpperCase());
+      const avHtml = u.avatar ? `<img src="${u.avatar}" alt="">` : initChar;
       return `<div class="online-item">
-        <div class="online-info">
-          <span class="online-dot ${dotCls}"></span>
+        <div class="online-info" data-view-online-profile="${esc(u.id)}" title="Klik untuk melihat detail profil ${esc(u.label)}">
+          <div class="online-av-wrap">
+            <div class="online-av">${avHtml}</div>
+            <span class="online-dot ${dotCls}"></span>
+          </div>
           <div class="online-meta">
             <span class="online-name">${esc(u.label)}</span>
             <span class="online-sub">${esc(sub)}</span>
           </div>
         </div>
-        <button type="button" class="btn-invite" data-invite-id="${esc(u.id)}" ${canInv ? '' : 'disabled'}>${btnTxt}</button>
+        <div class="online-actions">
+          <button type="button" class="btn-online-prof" data-view-online-profile="${esc(u.id)}" title="Lihat profil ${esc(u.label)}">Profil</button>
+          <button type="button" class="btn-invite" data-invite-id="${esc(u.id)}" ${canInv ? '' : 'disabled'}>${btnTxt}</button>
+        </div>
       </div>`;
     }).join('')}</div>`;
   };
@@ -3434,6 +3473,67 @@ function renderOnlineLists() {
   if (placardBox) {
     placardBox.innerHTML = renderRows('Belum ada pemain lain yang online di lobi.');
   }
+}
+
+function bukaProfilOnline(clientId) {
+  const modal = $('profileModal');
+  const u = (onlineUsers || []).find((x) => x.id === clientId);
+  if (!modal || !u) return;
+  bunyi('klik');
+  const st = u.stats || {};
+  const rp = Number(st.roundsPlayed) || 0;
+  const w = Number(st.wins) || 0;
+  const ck = Number(st.cekih) || 0;
+  const nt = Number(st.ngetoom) || 0;
+  const best = Number(st.bestScore) || 0;
+  const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
+  const initChar = esc(([...String(u.label || '?')][0] || '?').toUpperCase());
+  const avHtml = u.avatar ? `<img src="${u.avatar}" alt="${esc(u.label)}">` : initChar;
+  const stTxt = u.status === 'playing' ? 'Sedang Bermain' : (u.status === 'spectating' ? 'Menonton Meja' : (u.status === 'waiting' ? `Di Ruang Tunggu${u.roomCode ? ' #' + esc(u.roomCode) : ''}` : 'Online di Lobby'));
+  const sameRoom = S.code && u.roomCode === S.code;
+  const canInv = !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
+  const achs = [
+    { ico: '🃏', title: 'Pemula Meja', desc: 'Main minimal 1 ronde', ok: rp >= 1 },
+    { ico: '⚡', title: 'Cekih Kilat', desc: 'Menang lewat Cekih', ok: ck >= 1 },
+    { ico: '🔥', title: 'Tangan Dingin', desc: 'Raih 5+ kemenangan', ok: w >= 5 },
+    { ico: '👑', title: 'Raja Skor', desc: 'Skor ronde >= 150 poin', ok: best >= 150 }
+  ];
+
+  modal.innerHTML = `<div class="modal-panel wide">
+    <div class="ambil-head">
+      <b>Detail Profil Pemain</b>
+      <button type="button" class="pop-tutup" id="bTutupOnlineProf" aria-label="Tutup">✕</button>
+    </div>
+    <div class="ingame-prof-head">
+      <div class="ingame-prof-av" style="background:var(--secondary-container);border-color:var(--accent-bright)">${avHtml}</div>
+      <div class="ingame-prof-meta">
+        <div class="ingame-prof-name">${esc(u.label)}</div>
+        <div class="ingame-prof-badges">
+          <span class="ingame-prof-pill me">${stTxt}</span>
+          <span class="ingame-prof-pill">${esc(u.device || 'Perangkat')}</span>
+          ${nt > 0 ? `<span class="ingame-prof-pill">Ngetoom: ${nt}</span>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="profile-stats-grid">
+      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Ronde</div></div>
+      <div class="stat-box"><div class="stat-val pos">${w}</div><div class="stat-lbl">Menang (${wr}%)</div></div>
+      <div class="stat-box"><div class="stat-val">${ck}</div><div class="stat-lbl">Cekih</div></div>
+      <div class="stat-box"><div class="stat-val pos">${best >= 0 ? '+' + best : best}</div><div class="stat-lbl">Skor Terbaik</div></div>
+    </div>
+    <div class="ingame-prof-section">
+      <div class="ingame-prof-title">Pencapaian (${achs.filter(a => a.ok).length}/${achs.length})</div>
+      <div class="ach-grid">${achs.map(a => `<div class="ach-card ${a.ok ? 'unlocked' : ''}"><div class="ach-ico">${a.ico}</div><div><div class="ach-title">${a.title}</div><div class="ach-desc">${a.desc}</div></div></div>`).join('')}</div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-mini" id="bCloseOnlineProfBtn" style="padding:8px 14px">Tutup</button>
+      ${canInv ? `<button type="button" class="btn utama" id="bInviteFromProf" style="padding:8px 16px">Undang ke Meja</button>` : ''}
+    </div>
+  </div>`;
+  modal.classList.add('buka');
+  $('bTutupOnlineProf').onclick = () => { bunyi('klik'); tutupProfilModal(); };
+  $('bCloseOnlineProfBtn').onclick = () => { bunyi('klik'); tutupProfilModal(); };
+  if ($('bInviteFromProf')) $('bInviteFromProf').onclick = () => { tutupProfilModal(); inviteOnlinePlayer(u.id); };
 }
 
 function showIncomingInvite(inv) {
@@ -3910,6 +4010,8 @@ $('nama').addEventListener('input', () => {
   _namaDeb = setTimeout(() => { sendPresenceHello(); renderOnlineLists(); }, 300);
 });
 document.addEventListener('click', (e) => {
+  const profBtn = e.target.closest('[data-view-online-profile]');
+  if (profBtn) return bukaProfilOnline(profBtn.dataset.viewOnlineProfile);
   const btn = e.target.closest('[data-invite-id]');
   if (btn && !btn.disabled) return inviteOnlinePlayer(btn.dataset.inviteId);
   const jBtn = e.target.closest('[data-join-room]');
@@ -4298,10 +4400,10 @@ function render() {
       if (!pl) {
         const canPick = !isSpec;
         return `<div class="lobby-seat-card kosong ${canPick ? 'bisa-pindah' : ''}" ${canPick ? `data-pick-seat="${idx}" title="Klik untuk pindah ke kursi P${idx + 1}"` : ''}>
-          <div class="lobby-seat-av" style="background:rgba(255,255,255,0.06)">+</div>
+          <div class="lobby-seat-av" style="background:rgba(255,255,255,0.06);border-style:dashed">+</div>
           <div class="lobby-seat-info">
             <div class="lobby-seat-name">Kursi P${idx + 1} Kosong</div>
-            <div class="lobby-seat-sub">${canPick ? 'Klik untuk duduk di sini' : 'Menunggu pemain...'}</div>
+            <div class="lobby-seat-sub">${canPick ? 'Klik untuk duduk' : 'Menunggu pemain'}</div>
           </div>
           ${canPick ? '<span class="btn-seat-pick">Duduk</span>' : ''}
         </div>`;
@@ -4311,17 +4413,21 @@ function render() {
       const roleTag = pl.isHost ? '<span title="Room Master" style="color:#fbbf24">👑</span>' : (pl.isBot ? '<span style="font-size:.66rem;color:#7dd3fc">[AI]</span>' : '');
       const statusHtml = pl.ready ? '<span class="ok">✓ Siap</span>' : '<span class="wait">⏳ Menunggu</span>';
       const canSwapBot = !isSpec && pl.isBot;
+      const micTag = !pl.isBot
+        ? `<span style="font-size:.76rem;opacity:${pl.micOn ? '1' : '.45'}" title="${pl.micOn ? 'Mic Aktif' : 'Mic Mati'}">${pl.micOn ? '🎤' : '🔇'}</span>`
+        : '';
+      const readyTag = (!pl.isBot && pl.ready) ? '<span style="color:#62df7d;font-size:.82rem;font-weight:700" title="Siap">✓</span>' : '';
       const kickBtn = (S.isHost && pl.isBot)
-        ? `<button type="button" class="btn-kick-bot" data-kick-bot="${idx}" title="Keluarkan ${esc(pl.name)}">✕ Kick</button>`
+        ? `<button type="button" class="btn-kick-bot" data-kick-bot="${idx}" title="Keluarkan ${esc(pl.name)}">✕ Keluarkan</button>`
         : '';
       const swapTag = canSwapBot ? '<span class="btn-seat-pick" title="Tukar kursi dengan Bot">⇄</span>' : '';
       return `<div class="lobby-seat-card ${pl.ready ? 'siap' : ''} ${canSwapBot ? 'bisa-pindah' : ''}" ${canSwapBot ? `data-pick-seat="${idx}" title="Klik untuk tukar kursi ke P${idx + 1}"` : ''}>
-        <div class="lobby-seat-av" style="background:${PAL[idx] || '#334155'}">${avInner}</div>
+        <div class="lobby-seat-av" style="background:${PAL[idx] || '#334155'};${pl.ready ? 'border-color:#62df7d' : ''}">${avInner}</div>
         <div class="lobby-seat-info">
-          <div class="lobby-seat-name">${roleTag} P${idx + 1} • ${esc(pl.name)}${(!isSpec && idx === me) ? ' <span style="color:#54E98A;font-size:.66rem">(Kamu)</span>' : ''}</div>
+          <div class="lobby-seat-name">${roleTag} P${idx + 1} • ${esc(pl.name)}${(!isSpec && idx === me) ? ' <span style="color:#62df7d;font-size:.66rem">(Kamu)</span>' : ''}</div>
           <div class="lobby-seat-sub">${statusHtml}</div>
         </div>
-        ${swapTag}${kickBtn}
+        ${micTag}${readyTag}${swapTag}${kickBtn}
       </div>`;
     }).join('');
 
@@ -4331,10 +4437,13 @@ function render() {
         <div class="placard-top">
           <div class="placard-code-group">
             <div class="kode">${esc(S.code || '-')}</div>
-            <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button>
+            <button type="button" class="btn-mini" id="bSalinKode">Salin</button>
             <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link</button>
           </div>
-          <div class="master-badge">👑 Host: ${esc(hostName)}</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="master-badge">👑 Host: ${esc(hostName)}</div>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:.74rem;font-weight:600;color:var(--muted)">${occupiedCount}/4 Kursi</span>
+          </div>
         </div>
 
         <div class="lobby-seats-grid">${seatCards}</div>
@@ -4349,7 +4458,7 @@ function render() {
               ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
               : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
           </div>
-          <div class="kecil">${occupiedCount}/4 kursi • <b>${readyCount}/4</b> Siap</div>
+          <div class="kecil"><b>${readyCount}/4</b> Siap</div>
         </div>
 
         ${!isSpec && occupiedCount ? `<div class="placard-actions">
@@ -4361,7 +4470,7 @@ function render() {
       ${showOnlinePanel ? `<div class="lobby-online-panel">
         <div class="side-card-head" style="padding-bottom:7px">
           <h3 style="font-size:.9rem;display:flex;align-items:center;gap:6px"><span class="online-dot"></span>Pemain Online</h3>
-          <span class="side-card-sub">1-Klik Undang</span>
+          <span class="side-card-sub" style="font-family:'IBM Plex Mono',monospace;color:var(--accent-bright)">${Math.max(0, (onlineUsers || []).length - 1)} Aktif</span>
         </div>
         <div id="placardOnlineList" style="flex:1;overflow-y:auto"></div>
       </div>` : ''}
