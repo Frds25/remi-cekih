@@ -395,7 +395,9 @@ function startRound(room, starterIdx = 0) {
     }
   }
   room.players[room.turn].hand.push(room.deck.pop());
-  room.deadline = Date.now() + (room.turnMs || TURN_MS);
+  const DEAL_ANIM_MS = 2600;
+  room.dealUntil = Date.now() + DEAL_ANIM_MS;
+  room.deadline = room.dealUntil + (room.turnMs || TURN_MS);
   room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
   broadcast(room);
   broadcastPresence();
@@ -438,7 +440,7 @@ function scheduleBotCekihWinIfAny(room, discardedCard, byIdx) {
           ? room.lastDiscard.byIdx
           : null;
         finishRound(room, i, 'cekih', recheck.tutupan, tercekih);
-      }, 550);
+      }, botDelay);
       return;
     }
   }
@@ -710,6 +712,8 @@ function scheduleBotIfNeeded(room) {
   const cur = room.players[room.turn];
   if (!cur || !cur.isBot) return;
 
+  const waitDeal = room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0;
+  const botDelay = waitDeal > 0 ? waitDeal + 350 : 550;
   room.botTimer = setTimeout(() => {
     try {
     if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
@@ -1363,6 +1367,10 @@ function handleMessage(ws, raw) {
   }
 
   if (room.phase !== 'play') return;
+
+  if (room.phase === 'play' && room.dealUntil && Date.now() < room.dealUntil && ['cekih_win', 'draw', 'take', 'meld', 'extend', 'discard', 'overflow_discard'].includes(m.t)) {
+    return sendErr(ws, 'Tunggu pembagian kartu selesai...');
+  }
 
   if (m.t === 'cekih_win') {
     if (room.step === 'overflow') return err(p, 'Tunggu pembuangan kartu kelebihan selesai.');
