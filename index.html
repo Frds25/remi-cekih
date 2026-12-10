@@ -2490,22 +2490,128 @@ function art(c) {
   if (!c || c.hidden) return '';
   if (c.id && _artCache.has(c.id)) return _artCache.get(c.id);
   if (c.rank === 0) {
-    const k = `<text x="16" y="23" font-size="20" fill="#b3262e" text-anchor="middle">★</text>`;
-    const jkSvg = `<svg viewBox="0 0 100 140"><rect x="4" y="4" width="92" height="132" rx="6" fill="#fff8e6" stroke="#b3262e" stroke-width="2.2"/>${k}<g transform="rotate(180 50 70)">${k}</g>
-      <path d="M50 26 L59 51 L86 51 L64 67 L72 93 L50 77 L28 93 L36 67 L14 51 L41 51 Z" fill="#b3262e"/><circle cx="50" cy="62" r="7.5" fill="#d9a441"/>
-      ${tx(50,113,14,'JOKER','font-family="Georgia,serif" font-weight="bold" fill="#1d2326" letter-spacing="2"')}</svg>`;
+    const k = `<text x="14" y="21" font-size="14" fill="#b3262e" text-anchor="middle" font-weight="bold">★</text><text x="14" y="34" font-size="8.5" font-family="Georgia,serif" font-weight="bold" fill="#1d2326" text-anchor="middle">J</text>`;
+    const jkSvg = `<svg viewBox="0 0 100 140">
+      <rect x="0" y="0" width="100" height="140" rx="6" fill="#fff9eb"/>
+      <rect x="4" y="4" width="92" height="132" rx="5" fill="none" stroke="#b3262e" stroke-width="1.8"/>
+      <rect x="7" y="7" width="86" height="126" rx="3.5" fill="none" stroke="#d9a441" stroke-width="0.9"/>
+      ${k}<g transform="rotate(180 50 70)">${k}</g>
+      <circle cx="50" cy="68" r="27" fill="#fdf1d2" stroke="#d9a441" stroke-width="1.2"/>
+      <!-- Topi Jester 3 Ujung dengan Lonceng -->
+      <path d="M35 55 Q27 36 22 41 Q29 45 34 57 Z" fill="#b3262e" stroke="#1d2326" stroke-width="1.1"/>
+      <path d="M65 55 Q73 36 78 41 Q71 45 66 57 Z" fill="#1d4ed8" stroke="#1d2326" stroke-width="1.1"/>
+      <path d="M40 53 Q50 28 60 53 Z" fill="#d9a441" stroke="#1d2326" stroke-width="1.1"/>
+      <circle cx="21.5" cy="41" r="2.8" fill="#fbbf24" stroke="#1d2326" stroke-width="0.9"/>
+      <circle cx="78.5" cy="41" r="2.8" fill="#fbbf24" stroke="#1d2326" stroke-width="0.9"/>
+      <circle cx="50" cy="31" r="3" fill="#fbbf24" stroke="#1d2326" stroke-width="0.9"/>
+      <!-- Wajah Jester -->
+      <circle cx="50" cy="62" r="10.5" fill="#f6d8b8" stroke="#1d2326" stroke-width="1.2"/>
+      <path d="M44.5 59.5 Q46 58 47.5 59.5 M52.5 59.5 Q54 58 55.5 59.5" stroke="#1d2326" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <circle cx="50" cy="62.5" r="1.7" fill="#b3262e"/>
+      <path d="M45.5 65.5 Q50 69.5 54.5 65.5" stroke="#b3262e" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      <!-- Kerah Ruffle & Kostum -->
+      <path d="M33 74 Q38 79 43 74 Q47 79 50 74 Q53 79 57 74 Q62 79 67 74 L63 86 Q50 89 37 86 Z" fill="#b3262e" stroke="#1d2326" stroke-width="1.1"/>
+      <path d="M37 74 Q43 78 50 74 Q57 78 63 74 L61 78 Q50 82 39 78 Z" fill="#fbbf24" stroke="#1d2326" stroke-width="0.8"/>
+      <!-- Tongkat Mini Jester -->
+      <line x1="72" y1="60" x2="66" y2="90" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="72.5" cy="58.5" r="3.4" fill="#b3262e" stroke="#d9a441" stroke-width="1.1"/>
+      ${tx(50,104,11.5,'JOKER','font-family="Georgia,serif" font-weight="bold" fill="#b3262e" letter-spacing="1.8"')}
+      ${tx(50,117,7,'★ WILD CARD ★','font-family="Georgia,serif" font-weight="bold" fill="#78350f" letter-spacing="0.8"')}
+    </svg>`;
     if (c.id) _artCache.set(c.id, jkSvg);
     return jkSvg;
   }
   const col = c.suit === 'H' || c.suit === 'D' ? '#c81e27' : '#14181c', r = LBL(c.rank);
   const idx = tx(14, 19, r.length > 1 ? 17 : 21, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + suitGlyph(c.suit, 14, 37, 14, col);
   let body;
-  if (c.rank === 14) body = suitGlyph(c.suit, 50, 70, 48, col);
-  else if (c.rank >= 11) {
-    const crown = c.rank === 11 ? `<path d="M38 44 Q40 30 56 32 L64 37 L62 44 Z" fill="${col}"/><path d="M56 32 Q66 24 68 30" stroke="#d9a441" stroke-width="2" fill="none"/>`
-      : `<path d="${c.rank === 13 ? 'M37 44 L39 32 L45 38 L50 30 L55 38 L61 32 L63 44 Z' : 'M39 44 L40 34 L46 40 L50 33 L54 40 L60 34 L61 44 Z'}" fill="#d9a441" stroke="#7a5a10" stroke-width="1"/>`;
-    const half = `${crown}<circle cx="50" cy="52" r="8" fill="#f2d4b0" stroke="#7a5a3a"/><path d="M32 70 Q34 60 50 60 Q66 60 68 70 Z" fill="${col}"/>${suitGlyph(c.suit, 65, 31, 11, col)}`;
-    body = `<rect x="27" y="22" width="46" height="96" rx="4" fill="#fdf3d8" stroke="${col}" stroke-width="1.6"/>${half}<g transform="rotate(180 50 70)">${half}</g>`;
+  if (c.rank === 14) {
+    if (c.suit === 'S') {
+      // Ace of Spades klasik dengan medali ornamen
+      body = `
+        <circle cx="50" cy="70" r="28" fill="none" stroke="#14181c" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+        <circle cx="50" cy="70" r="23" fill="none" stroke="#d9a441" stroke-width="1.2"/>
+        ${suitGlyph('S', 50, 69, 44, '#14181c')}
+        <path d="M50 56 C48 61 43 64 43 68 C43 70.5 45 72 47.5 72 C48.7 72 49.5 71.2 50 70.5 C50.5 71.2 51.3 72 52.5 72 C55 72 57 70.5 57 68 C57 64 52 61 50 56 Z" fill="#fcfaf5" opacity="0.22"/>
+        ${tx(50,103,6.5,'ACE OF SPADES','font-family="Georgia,serif" font-weight="bold" fill="#14181c" letter-spacing="0.9"')}`;
+    } else {
+      body = `
+        <rect x="26" y="34" width="48" height="72" rx="6" fill="none" stroke="${col}" stroke-width="0.9" opacity="0.28"/>
+        ${suitGlyph(c.suit, 50, 70, 50, col)}`;
+    }
+  } else if (c.rank >= 11) {
+    const royalTrim = col === '#c81e27' ? '#1d3557' : '#991b1b';
+    let half;
+    if (c.rank === 11) {
+      // JACK: Topi baret berbulu, wajah muda, tombak/halberd & kerah kerajaan
+      half = `
+        <!-- Tombak Jack di sisi kanan -->
+        <line x1="69" y1="26" x2="69" y2="69" stroke="#6b4f2a" stroke-width="1.6"/>
+        <path d="M69 22 L73 30 L69 29 L65 30 Z" fill="#94a3b8" stroke="#1e293b" stroke-width="0.8"/>
+        <path d="M69 30 L74 34 L69 38 Z" fill="#d9a441" stroke="#1e293b" stroke-width="0.7"/>
+        <!-- Bulu & Topi Baret -->
+        <path d="M55 31 Q64 23 68 29 Q62 32 56 35 Z" fill="#d9a441" stroke="#7a5a10" stroke-width="0.8"/>
+        <path d="M37 42 Q38 30 51 31 Q62 32 62 41 Z" fill="${col}" stroke="#14181c" stroke-width="1"/>
+        <rect x="38" y="40" width="23" height="3.2" rx="1.2" fill="#d9a441" stroke="#7a5a10" stroke-width="0.7"/>
+        <!-- Rambut & Wajah -->
+        <path d="M39 43 Q37 51 41 55 L59 55 Q62 50 60 43 Z" fill="#5c3a21"/>
+        <circle cx="50" cy="50" r="7.5" fill="#f3d4b4" stroke="#7a5a3a" stroke-width="0.9"/>
+        <circle cx="47.2" cy="49" r="0.9" fill="#14181c"/><circle cx="52.8" cy="49" r="0.9" fill="#14181c"/>
+        <path d="M48 53.5 Q50 54.8 52 53.5" stroke="#8b4a39" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+        <!-- Jubah & Kerah -->
+        <path d="M31 69 Q33 57 50 57 Q67 57 69 69 Z" fill="${col}" stroke="#14181c" stroke-width="1"/>
+        <path d="M41 58 L50 67 L59 58" fill="${royalTrim}" stroke="#d9a441" stroke-width="1.2"/>
+        <path d="M46 58 L50 63 L54 58 Z" fill="#fcfaf5"/>
+        ${suitGlyph(c.suit, 31, 30, 10, col)}`;
+    } else if (c.rank === 12) {
+      // QUEEN: Mahkota permata, rambut bergelombang, bunga mawar & gaun kerajaan
+      half = `
+        <!-- Tangkai Bunga Mawar -->
+        <line x1="68" y1="36" x2="65" y2="69" stroke="#15803d" stroke-width="1.5"/>
+        <circle cx="68" cy="34" r="4.2" fill="#dc2626" stroke="#7f1d1d" stroke-width="0.8"/>
+        <circle cx="68" cy="34" r="1.6" fill="#fbbf24"/>
+        <!-- Mahkota Queen -->
+        <path d="M39 41 L40 31 L45 37 L50 28 L55 37 L60 31 L61 41 Z" fill="#eab308" stroke="#7a5a10" stroke-width="0.9"/>
+        <circle cx="50" cy="34" r="1.4" fill="#dc2626"/><circle cx="43.5" cy="38" r="1.1" fill="#2563eb"/><circle cx="56.5" cy="38" r="1.1" fill="#2563eb"/>
+        <!-- Rambut & Kerudung -->
+        <path d="M38 41 Q35 52 38 60 L62 60 Q65 52 62 41 Z" fill="#4a2c18"/>
+        <circle cx="50" cy="49.5" r="7.4" fill="#f6dac0" stroke="#7a5a3a" stroke-width="0.9"/>
+        <circle cx="47.3" cy="48.5" r="0.85" fill="#14181c"/><circle cx="52.7" cy="48.5" r="0.85" fill="#14181c"/>
+        <path d="M48.2 52.8 Q50 54.2 51.8 52.8" stroke="#b91c1c" stroke-width="1" fill="none" stroke-linecap="round"/>
+        <!-- Gaun & Kalung -->
+        <path d="M31 69 Q33 57 50 57 Q67 57 69 69 Z" fill="${col}" stroke="#14181c" stroke-width="1"/>
+        <path d="M42 58 Q50 66 58 58" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+        <circle cx="50" cy="62.5" r="1.6" fill="${royalTrim}" stroke="#fbbf24" stroke-width="0.7"/>
+        ${suitGlyph(c.suit, 31, 30, 10, col)}`;
+    } else {
+      // KING: Mahkota besar, janggut berwibawa, pedang kerajaan & jubah ermine
+      half = `
+        <!-- Pedang King -->
+        <path d="M68 24 L70.5 29 L70.5 56 L65.5 56 L65.5 29 Z" fill="#cbd5e1" stroke="#334155" stroke-width="0.8"/>
+        <rect x="63" y="55" width="10" height="2.4" rx="1" fill="#d9a441" stroke="#7a5a10" stroke-width="0.7"/>
+        <rect x="67" y="57.4" width="2" height="6" fill="#78350f"/>
+        <!-- Mahkota Raja + Lapisan Beludru -->
+        <path d="M40 40 Q50 32 60 40 Z" fill="#991b1b"/>
+        <path d="M37 42 L38 29 L44 36 L50 26 L56 36 L62 29 L63 42 Z" fill="#eab308" stroke="#78350f" stroke-width="0.9"/>
+        <circle cx="50" cy="34" r="1.5" fill="#dc2626"/><circle cx="43" cy="38" r="1.1" fill="#16a34a"/><circle cx="57" cy="38" r="1.1" fill="#2563eb"/>
+        <!-- Wajah, Kumis & Janggut -->
+        <path d="M40 42 L39 54 L61 54 L60 42 Z" fill="#6b7280"/>
+        <circle cx="50" cy="49" r="7.4" fill="#f2d2b0" stroke="#7a5a3a" stroke-width="0.9"/>
+        <circle cx="47.2" cy="47.8" r="0.9" fill="#14181c"/><circle cx="52.8" cy="47.8" r="0.9" fill="#14181c"/>
+        <path d="M45.5 51.5 Q48 50.2 50 51.4 Q52 50.2 54.5 51.5" stroke="#4b5563" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M43 51.5 Q45 58 50 58.5 Q55 58 57 51.5 Q53.5 54.5 50 54.5 Q46.5 54.5 43 51.5 Z" fill="#6b7280" stroke="#374151" stroke-width="0.6"/>
+        <!-- Jubah Raja + Kerah Ermine -->
+        <path d="M30 69 Q32 57 50 57 Q68 57 70 69 Z" fill="${col}" stroke="#14181c" stroke-width="1"/>
+        <path d="M39 58 Q50 65 61 58 L59 64 Q50 69 41 64 Z" fill="#fcfaf5" stroke="#d9a441" stroke-width="0.9"/>
+        <circle cx="45" cy="61.5" r="0.9" fill="#14181c"/><circle cx="50" cy="63" r="0.9" fill="#14181c"/><circle cx="55" cy="61.5" r="0.9" fill="#14181c"/>
+        ${suitGlyph(c.suit, 31, 30, 10, col)}`;
+    }
+    body = `
+      <rect x="24" y="19" width="52" height="102" rx="4" fill="#fbf4e2" stroke="${col}" stroke-width="1.4"/>
+      <rect x="26.5" y="21.5" width="47" height="97" rx="2.5" fill="none" stroke="#d9a441" stroke-width="0.8"/>
+      ${half}
+      <g transform="rotate(180 50 70)">${half}</g>
+      <line x1="26" y1="70" x2="74" y2="70" stroke="#d9a441" stroke-width="1.1" opacity="0.85"/>
+      <line x1="26" y1="70" x2="74" y2="70" stroke="${col}" stroke-width="0.5" stroke-dasharray="3 2" opacity="0.7"/>`;
   } else {
     const pipSize = c.rank >= 9 ? 15 : 16;
     body = PIPS[c.rank].map(([x, y]) => suitGlyph(c.suit, x, y, pipSize, col, y > 70)).join('');
