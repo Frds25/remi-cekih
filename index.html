@@ -1600,7 +1600,7 @@
           <div class="profile-meta">
             <input id="nama" class="profile-name-input" maxlength="12" placeholder="Ketik namamu..." autocomplete="off">
             <div class="profile-sub">
-              <span id="profileWinSummary">Menang: 0/0 ronde</span>
+              <span id="profileWinSummary">Menang: 0/0 main</span>
               <button type="button" class="btn-mini" id="bHapusAvatar" style="display:none;padding:1px 6px;font-size:.6rem">Hapus Foto</button>
             </div>
           </div>
@@ -3224,7 +3224,7 @@ function renderProfileCard() {
   const w = localProfile.wins || 0;
   const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
   const winSum = $('profileWinSummary');
-  if (winSum) winSum.innerHTML = `<b>${w}</b> Menang (${wr}%) • ${rp} Ronde`;
+  if (winSum) winSum.innerHTML = `<b>${w}</b> Menang (${wr}%) • ${rp} Main`;
   const bDel = $('bHapusAvatar');
   if (bDel) {
     bDel.style.display = localProfile.avatar ? '' : 'none';
@@ -3270,8 +3270,8 @@ function bukaProfilModal() {
   const hist = (localProfile.history || []).slice(0, 4);
   const histHtml = hist.length
     ? hist.map((h) => `<div class="hist-row">
-        <div style="min-width:0"><span class="room-code-pill">${esc(h.code)}</span> <b style="font-size:.78rem">${h.won ? (h.mode === 'cekih' ? 'Menang CEKIH!' : 'Menang Ronde') : 'Selesai Ronde'}</b></div>
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;font-weight:700;color:${h.delta >= 0 ? 'var(--accent-bright)' : 'var(--danger-soft)'}">${h.delta >= 0 ? '+' + h.delta : h.delta} pts</span>
+        <div style="min-width:0"><span class="room-code-pill">${esc(h.code)}</span> <b style="font-size:.78rem">${h.won ? 'Juara Match!' : 'Selesai Match'}</b></div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;font-weight:700;color:${h.won ? 'var(--accent-bright)' : 'var(--muted)'}">${h.score != null ? h.score : h.delta} pts</span>
       </div>`).join('')
     : '<p class="kecil" style="text-align:center;padding:8px 0">Belum ada riwayat permainan di perangkat ini.</p>';
 
@@ -3291,7 +3291,7 @@ function bukaProfilModal() {
       </div>
     </div>
     <div class="profile-stats-grid">
-      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Ronde</div></div>
+      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Main</div></div>
       <div class="stat-box"><div class="stat-val pos">${w}</div><div class="stat-lbl">Menang (${wr}%)</div></div>
       <div class="stat-box"><div class="stat-val">${ck}</div><div class="stat-lbl">Cekih</div></div>
       <div class="stat-box"><div class="stat-val pos">${best >= 0 ? '+' + best : best}</div><div class="stat-lbl">Skor Terbaik</div></div>
@@ -3528,7 +3528,7 @@ function bukaProfilOnline(clientId) {
   const sameRoom = S.code && u.roomCode === S.code;
   const canInv = !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
   const achs = [
-    { ico: '🃏', title: 'Pemula Meja', desc: 'Main minimal 1 ronde', ok: rp >= 1 },
+    { ico: '🃏', title: 'Pemula Meja', desc: 'Selesaikan 1 permainan', ok: rp >= 1 },
     { ico: '⚡', title: 'Cekih Kilat', desc: 'Menang lewat Cekih', ok: ck >= 1 },
     { ico: '🔥', title: 'Tangan Dingin', desc: 'Raih 5+ kemenangan', ok: w >= 5 },
     { ico: '👑', title: 'Raja Skor', desc: 'Skor ronde >= 150 poin', ok: best >= 150 }
@@ -3551,7 +3551,7 @@ function bukaProfilOnline(clientId) {
       </div>
     </div>
     <div class="profile-stats-grid">
-      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Ronde</div></div>
+      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Main</div></div>
       <div class="stat-box"><div class="stat-val pos">${w}</div><div class="stat-lbl">Menang (${wr}%)</div></div>
       <div class="stat-box"><div class="stat-val">${ck}</div><div class="stat-lbl">Cekih</div></div>
       <div class="stat-box"><div class="stat-val pos">${best >= 0 ? '+' + best : best}</div><div class="stat-lbl">Skor Terbaik</div></div>
@@ -3912,30 +3912,34 @@ function sambungWS(onOpenFn) {
         }
 
         if (wasPlay && (S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary) {
-          const recKey = `${S.code}_${S.round}`;
+          const recKey = `${S.code}_${S.round}_${S.phase}`;
           if (!S.isSpectator && S.me >= 0 && S.round && lastStatsRecordedKey !== recKey) {
             lastStatsRecordedKey = recKey;
             const sum = S.roundSummary;
             const mySum = (sum.players || [])[S.me];
-            localProfile.roundsPlayed = (localProfile.roundsPlayed || 0) + 1;
             if (sum.winnerIdx === S.me) {
-              localProfile.wins = (localProfile.wins || 0) + 1;
               if (sum.mode === 'cekih') localProfile.cekih = (localProfile.cekih || 0) + 1;
               if (sum.mode === 'ngetoom') localProfile.ngetoom = (localProfile.ngetoom || 0) + 1;
             }
             if (mySum && typeof mySum.newScore === 'number' && mySum.newScore > (localProfile.bestScore || 0)) {
               localProfile.bestScore = mySum.newScore;
             }
-            if (!Array.isArray(localProfile.history)) localProfile.history = [];
-            localProfile.history.unshift({
-              code: S.code || 'SOLO',
-              won: sum.winnerIdx === S.me,
-              mode: sum.mode || 'biasa',
-              delta: mySum ? (mySum.delta || 0) : 0,
-              score: mySum ? (mySum.newScore || 0) : 0,
-              ts: Date.now()
-            });
-            localProfile.history = localProfile.history.slice(0, 8);
+            if (S.phase === 'match_end' && S.matchWinner) {
+              const wonMatch = S.matchWinner.idx === S.me;
+              localProfile.roundsPlayed = (localProfile.roundsPlayed || 0) + 1;
+              if (wonMatch) localProfile.wins = (localProfile.wins || 0) + 1;
+              if (!Array.isArray(localProfile.history)) localProfile.history = [];
+              localProfile.history.unshift({
+                code: S.code || 'SOLO',
+                won: wonMatch,
+                mode: 'match',
+                delta: mySum ? (mySum.delta || 0) : 0,
+                score: mySum ? (mySum.newScore || 0) : 0,
+                ts: Date.now()
+              });
+              localProfile.history = localProfile.history.slice(0, 8);
+              syncProfileToServer();
+            }
             saveLocalProfile();
             renderProfileCard();
           }
@@ -3943,7 +3947,7 @@ function sambungWS(onOpenFn) {
         if (wasPlay && (S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
           clearTimeout(revealTimer);
           clearInterval(revealInterval);
-          let sisaDtk = 10;
+          let sisaDtk = 5;
           const updateRevealMsg = () => {
             $('petunjuk').innerHTML = `<span style="color:var(--emas);font-weight:bold">Membuka seluruh kartu pemain... Perhitungan skor dalam ${sisaDtk} dtk</span> <button type="button" class="btn-mini emas" id="bLihatSkorNow">Lihat Skor Sekarang</button>`;
             const btnSkip = $('bLihatSkorNow');
@@ -3964,7 +3968,7 @@ function sambungWS(onOpenFn) {
             if ((S.phase === 'round_end' || S.phase === 'match_end') && S.roundSummary && hasilDismissedRound !== S.round) {
               tampilModalHasil();
             }
-          }, 10000);
+          }, 5000);
         }
       });
     }
@@ -4130,7 +4134,7 @@ async function muatLobbyLeaderboard() {
     const data = await res.json();
     const list = Array.isArray(data.list) ? data.list.slice(0, 8) : [];
     if (!list.length) {
-      box.innerHTML = '<p class="kecil" style="padding:10px 0;text-align:center">Belum ada pemenang ronde tercatat.</p>';
+      box.innerHTML = '<p class="kecil" style="padding:10px 0;text-align:center">Belum ada juara match tercatat.</p>';
       return;
     }
     box.innerHTML = `<table class="skor-tabel" style="font-size:.78rem">
