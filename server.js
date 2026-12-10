@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const WebSocket = require('ws');
 const game = require('./game');
 
@@ -1915,29 +1916,44 @@ setInterval(() => {
   }
 }, 1000);
 
+const _staticCache = new Map();
+function loadStaticAsset(fileName) {
+  if (_staticCache.has(fileName)) return _staticCache.get(fileName);
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, fileName));
+    const gz = zlib.gzipSync(raw, { level: 6 });
+    const entry = { raw, gz };
+    _staticCache.set(fileName, entry);
+    return entry;
+  } catch {
+    return null;
+  }
+}
+function sendStaticAsset(req, res, fileName, contentType) {
+  const entry = loadStaticAsset(fileName);
+  if (!entry) { res.writeHead(404); return res.end(); }
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (/\bgzip\b/i.test(acceptEnc)) {
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Encoding': 'gzip',
+      'Vary': 'Accept-Encoding',
+      'Cache-Control': 'no-cache'
+    });
+    return res.end(entry.gz);
+  }
+  res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+  return res.end(entry.raw);
+}
+
 const server = http.createServer((req, res) => {
   const reqPath = (req.url || '/').split('?')[0];
   if (reqPath === '/' || reqPath === '/index.html') {
-    fs.readFile(path.join(__dirname, 'index.html'), (errRead, data) => {
-      if (errRead) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end('Gagal memuat index.html');
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(data);
-    });
+    return sendStaticAsset(req, res, 'index.html', 'text/html; charset=utf-8');
   } else if (reqPath === '/manifest.json') {
-    fs.readFile(path.join(__dirname, 'manifest.json'), (errRead, data) => {
-      if (errRead) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(data);
-    });
+    return sendStaticAsset(req, res, 'manifest.json', 'application/manifest+json; charset=utf-8');
   } else if (reqPath === '/sw.js') {
-    fs.readFile(path.join(__dirname, 'sw.js'), (errRead, data) => {
-      if (errRead) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(data);
-    });
+    return sendStaticAsset(req, res, 'sw.js', 'application/javascript; charset=utf-8');
   } else if (reqPath === '/RemiCekih.apk') {
     const apkPath = path.join(__dirname, 'RemiCekih.apk');
     if (fs.existsSync(apkPath)) {
