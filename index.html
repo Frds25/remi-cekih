@@ -4515,6 +4515,10 @@ function sambungWS(onOpenFn) {
       } catch {}
       return;
     }
+    if (m.t === 'update_countdown') {
+      tampilUpdateCountdown(Number(m.seconds) || 10, m.msg || 'Pembaruan sedang berlangsung');
+      return;
+    }
     if (m.t === 'room_closed') {
       keluarKeLobi();
       pesan(m.msg || 'Room ditutup karena sudah tidak ada pemain.');
@@ -6833,8 +6837,40 @@ let _resT; addEventListener('resize', () => { clearTimeout(_resT); _resT = setTi
 addEventListener('orientationchange', () => setTimeout(render, 120));
 render();
 
-// ---------- PWA Service Worker & Install Prompt ----------
+// ---------- Notifikasi Update Otomatis & PWA Service Worker ----------
+let _updateCountdownTimer = null;
+function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung') {
+  if (_updateCountdownTimer) return;
+  let sisa = Math.max(1, Math.round(Number(seconds) || 10));
+  let banner = $('updateCountdownBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'updateCountdownBanner';
+    banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:linear-gradient(135deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:14px;padding:10px 18px;box-shadow:0 12px 32px rgba(0,0,0,.65);display:flex;align-items:center;gap:10px;color:#f3f5ec;font-size:.86rem;max-width:calc(100vw - 24px);text-align:left;';
+    document.body.appendChild(banner);
+  }
+  const renderBanner = () => {
+    banner.innerHTML = `<span style="font-size:1.1rem">🔄</span><span><b>${esc(msg)}</b> — memuat ulang otomatis dalam <b style="color:#facc15;font-family:'IBM Plex Mono',monospace">${sisa}</b> detik...</span>`;
+  };
+  renderBanner();
+  _updateCountdownTimer = setInterval(() => {
+    sisa -= 1;
+    if (sisa <= 0) {
+      clearInterval(_updateCountdownTimer);
+      _updateCountdownTimer = null;
+      location.reload();
+      return;
+    }
+    renderBanner();
+  }, 1000);
+}
+
 if ('serviceWorker' in navigator) {
+  let _hadSwController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!_hadSwController) { _hadSwController = true; return; }
+    tampilUpdateCountdown(10, 'Pembaruan aplikasi sedang berlangsung');
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
