@@ -443,7 +443,7 @@ function scheduleBotCekihWinIfAny(room, discardedCard, byIdx) {
           ? room.lastDiscard.byIdx
           : null;
         finishRound(room, i, 'cekih', recheck.tutupan, tercekih);
-      }, botDelay);
+      }, 1150);
       return;
     }
   }
@@ -716,7 +716,10 @@ function scheduleBotIfNeeded(room) {
   if (!cur || !cur.isBot) return;
 
   const waitDeal = room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0;
-  const botDelay = waitDeal > 0 ? waitDeal + 500 : 550;
+  const thinkMs = room.step === 'draw'
+    ? 1150 + Math.floor(Math.random() * 450)
+    : (room.step === 'overflow' ? 1100 : 1250 + Math.floor(Math.random() * 450));
+  const botDelay = waitDeal > 0 ? waitDeal + 700 : thinkMs;
   room.botTimer = setTimeout(() => {
     try {
     if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
@@ -774,35 +777,33 @@ function scheduleBotIfNeeded(room) {
     if (room.step === 'act') {
       if (tryBotClose(room, cur, room.turn)) return;
 
-      let laidDown = true;
-      while (laidDown) {
-        laidDown = false;
-        const melds = game.findBestMelds(cur.hand);
-        const valid = melds.find((m) => m.isSeri || game.hasSeri(cur));
-        if (valid && cur.hand.length - valid.cards.length >= 2) {
-          const usedIds = new Set(valid.cards.map((c) => c.id));
-          cur.hand = cur.hand.filter((c) => !usedIds.has(c.id));
-          cur.melds.push(valid.cards);
-          laidDown = true;
-        }
+      const melds = game.findBestMelds(cur.hand);
+      const valid = melds.find((m) => m.isSeri || game.hasSeri(cur));
+      if (valid && cur.hand.length - valid.cards.length >= 2) {
+        const usedIds = new Set(valid.cards.map((c) => c.id));
+        cur.hand = cur.hand.filter((c) => !usedIds.has(c.id));
+        cur.melds.push(valid.cards);
+        room.log = `${cur.name} menurunkan kombinasi di meja.`;
+        broadcast(room);
+        scheduleBotIfNeeded(room);
+        return;
       }
 
       for (let i = cur.hand.length - 1; i >= 0; i--) {
         if (cur.hand.length <= 2) break;
         const card = cur.hand[i];
         if (card.rank === 0) continue; // Bot tidak boleh menyambung Joker ke kombinasi meja
-        let extended = false;
         for (const pl of room.players) {
           for (const m of pl.melds) {
             if (game.isMeld([...m, card]) && (game.isSeriMeld([...m, card]) || game.hasSeri(cur))) {
               m.push(card);
               cur.hand.splice(i, 1);
               room.log = `${cur.name} menyambung ${game.formatCard(card)} ke kombinasi ${pl.name}.`;
-              extended = true;
-              break;
+              broadcast(room);
+              scheduleBotIfNeeded(room);
+              return;
             }
           }
-          if (extended) break;
         }
       }
 
@@ -859,7 +860,7 @@ function scheduleBotIfNeeded(room) {
         else advanceTurn(room);
       }
     }
-  }, 550);
+  }, botDelay);
 }
 
 function detachSocketFromRoom(ws, reason = 'disconnect') {
