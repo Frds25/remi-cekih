@@ -4125,22 +4125,31 @@ function bukaProfilModal() {
     </div>
     ${namaVal === 'AdminYGY' ? `<div class="ingame-prof-section" style="border-top:1px dashed rgba(212,175,55,.35);padding-top:12px">
       <div class="ingame-prof-title" style="color:var(--emas)">Verifikasi PIN</div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="password" id="adminPinInput" maxlength="12" inputmode="numeric" placeholder="Masukkan PIN" style="flex:1;min-width:130px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font-size:.84rem">
-        <button type="button" class="btn emas" id="bAdminTriggerUpdate" style="padding:8px 12px;font-size:.8rem">Jeda &amp; Update (10 dtk)</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <input type="password" id="adminPinInput" maxlength="12" inputmode="numeric" value="${esc(window._adminPinCache || '')}" placeholder="Masukkan PIN" style="flex:1;min-width:130px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font-size:.84rem">
+        <button type="button" class="btn emas" id="bAdminTriggerUpdate" style="padding:8px 12px;font-size:.78rem">Jeda &amp; Update (10 dtk)</button>
       </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn-mini" id="bAdminStats" style="padding:6px 10px">📊 Cek Trafik Mingguan</button>
+        <button type="button" class="btn-mini" id="bAdminResetTraffic" style="padding:6px 10px">🔄 Reset Trafik</button>
+        <button type="button" class="btn-mini" id="bAdminResetTop" style="padding:6px 10px">🏆 Reset Top Pemain</button>
+      </div>
+      <div id="adminStatsBox" style="margin-top:8px"></div>
     </div>` : ''}
   </div>`;
   modal.classList.add('buka');
   $('bTutupProfilModal').onclick = () => { bunyi('klik'); tutupProfilModal(); };
-  if ($('bAdminTriggerUpdate')) {
-    $('bAdminTriggerUpdate').onclick = () => {
-      const pinVal = ($('adminPinInput')?.value || '').trim();
-      if (!pinVal) return pesan('Masukkan PIN terlebih dahulu.');
-      bunyi('klik');
-      sambungWS(() => kirim({ t: 'admin_update', name: 'AdminYGY', pin: pinVal }));
-    };
-  }
+  const runAdminCmd = (cmd) => {
+    const pinVal = ($('adminPinInput')?.value || '').trim();
+    if (!pinVal) return pesan('Masukkan PIN terlebih dahulu.');
+    window._adminPinCache = pinVal;
+    bunyi('klik');
+    sambungWS(() => kirim({ t: cmd, name: 'AdminYGY', pin: pinVal }));
+  };
+  if ($('bAdminTriggerUpdate')) $('bAdminTriggerUpdate').onclick = () => runAdminCmd('admin_update');
+  if ($('bAdminStats')) $('bAdminStats').onclick = () => runAdminCmd('admin_get_stats');
+  if ($('bAdminResetTraffic')) $('bAdminResetTraffic').onclick = () => runAdminCmd('admin_reset_traffic');
+  if ($('bAdminResetTop')) $('bAdminResetTop').onclick = () => runAdminCmd('admin_reset_leaderboard');
   if ($('bModalGantiFoto')) $('bModalGantiFoto').onclick = () => $('avatarFileInput')?.click();
   if ($('bModalHapusFoto')) $('bModalHapusFoto').onclick = () => {
     localProfile.avatar = '';
@@ -4551,6 +4560,22 @@ function sambungWS(onOpenFn) {
     if (m.t === 'room_closed') {
       keluarKeLobi();
       pesan(m.msg || 'Room ditutup karena sudah tidak ada pemain.');
+      return;
+    }
+    if (m.t === 'admin_stats' && m.stats) {
+      const box = $('adminStatsBox');
+      const st = m.stats;
+      if (box) {
+        box.innerHTML = `<div style="background:rgba(0,0,0,.32);border:1px solid rgba(212,175,55,.3);border-radius:10px;padding:10px 12px;font-size:.78rem;line-height:1.55">
+          <div style="font-weight:700;color:var(--emas);margin-bottom:4px">Trafik Minggu ${esc(st.weekKey)} (Auto-reset Senin)</div>
+          <div>Online Sekarang: <b>${st.onlineNow}</b> • Puncak: <b>${st.peakConcurrent}</b> • Room Aktif: <b>${st.activeRooms}</b></div>
+          <div>Pemain Unik: <b>${st.uniquePlayers}</b> • Kunjungan: <b>${st.totalVisits}</b></div>
+          <div>Room Dibuat: <b>${st.roomsCreated}</b> • Ronde: <b>${st.roundsPlayed}</b> • Match Selesai: <b>${st.matchesFinished}</b></div>
+        </div>`;
+      }
+      if (m.resetType === 'admin_reset_leaderboard') {
+        muatLobbyLeaderboard();
+      }
       return;
     }
     if (m.t === 'notice') {

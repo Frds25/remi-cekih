@@ -52,11 +52,92 @@ function getRtcConfig() {
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : __dirname);
 try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const TRAFFIC_FILE = path.join(DATA_DIR, 'traffic_stats.json');
 const SNAPSHOT_FILE = path.join(DATA_DIR, 'rooms_snapshot.json');
 const leaderboard = new Map();
 
-function loadLeaderboard() {
+function getWeekKeyWIB(ts = Date.now()) {
+  const d = new Date(ts + 7 * 3600 * 1000);
+  const day = d.getUTCDay();
+  const diffToMon = (day + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - diffToMon);
+  return d.toISOString().slice(0, 10);
+}
+
+let leaderboardWeekKey = getWeekKeyWIB();
+let trafficStats = {
+  weekKey: getWeekKeyWIB(),
+  uniqueIds: [],
+  totalVisits: 0,
+  roomsCreated: 0,
+  roundsPlayed: 0,
+  matchesFinished: 0,
+  peakConcurrent: 0
+};
+let _trafficSaveTimer = null;
+
+function saveTrafficStats() {
   try {
+    fs.writeFileSync(TRAFFIC_FILE, JSON.stringify(trafficStats, null, 2));
+  } catch {}
+}
+
+function scheduleTrafficSave() {
+  if (_trafficSaveTimer) return;
+  _trafficSaveTimer = setTimeout(() => {
+    _trafficSaveTimer = null;
+    saveTrafficStats();
+  }, 5000);
+}
+
+function loadTrafficStats() {
+  try {
+    const curWeek = getWeekKeyWIB();
+    if (fs.existsSync(TRAFFIC_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(TRAFFIC_FILE, 'utf8'));
+      if (raw && raw.weekKey === curWeek) {
+        trafficStats = {
+          weekKey: curWeek,
+          uniqueIds: Array.isArray(raw.uniqueIds) ? raw.uniqueIds.slice(0, 5000) : [],
+          totalVisits: Number(raw.totalVisits) || 0,
+          roomsCreated: Number(raw.roomsCreated) || 0,
+          roundsPlayed: Number(raw.roundsPlayed) || 0,
+          matchesFinished: Number(raw.matchesFinished) || 0,
+          peakConcurrent: Number(raw.peakConcurrent) || 0
+        };
+        return;
+      }
+    }
+    trafficStats.weekKey = curWeek;
+    saveTrafficStats();
+  } catch {}
+}
+
+function ensureWeeklyFreshness() {
+  const curWeek = getWeekKeyWIB();
+  if (trafficStats.weekKey !== curWeek) {
+    trafficStats = {
+      weekKey: curWeek,
+      uniqueIds: [],
+      totalVisits: 0,
+      roomsCreated: 0,
+      roundsPlayed: 0,
+      matchesFinished: 0,
+      peakConcurrent: 0
+    };
+    saveTrafficStats();
+  }
+  if (leaderboardWeekKey !== curWeek) {
+    leaderboardWeekKey = curWeek;
+    leaderboard.clear();
+    saveLeaderboard();
+  }
+}
+
+function loadLeaderboard() {
+  loadTrafficStats();
+  try {
+    const curWeek = getWeekKeyWIB();
     const repoLb = path.join(__dirname, 'leaderboard.json');
     if (!fs.existsSync(LEADERBOARD_FILE) && DATA_DIR !== __dirname && fs.existsSync(repoLb)) {
       try { fs.copyFileSync(repoLb, LEADERBOARD_FILE); } catch {}
@@ -64,8 +145,20 @@ function loadLeaderboard() {
     if (fs.existsSync(LEADERBOARD_FILE)) {
       const raw = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
       if (Array.isArray(raw)) {
+        leaderboardWeekKey = curWeek;
         for (const item of raw) {
           if (item && item.key && item.name) leaderboard.set(item.key, item);
+        }
+      } else if (raw && typeof raw === 'object') {
+        if (raw.weekKey && raw.weekKey !== curWeek) {
+          leaderboardWeekKey = curWeek;
+          leaderboard.clear();
+          saveLeaderboard();
+        } else {
+          leaderboardWeekKey = raw.weekKey || curWeek;
+          for (const item of (Array.isArray(raw.list) ? raw.list : [])) {
+            if (item && item.key && item.name) leaderboard.set(item.key, item);
+          }
         }
       }
     }
@@ -77,8 +170,28 @@ function saveLeaderboard() {
     const list = [...leaderboard.values()]
       .sort((a, b) => b.wins - a.wins || b.bestScore - a.bestScore)
       .slice(0, 100);
-    fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(list, null, 2));
+    fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify({ weekKey: leaderboardWeekKey, list }, null, 2));
   } catch {}
+}
+
+function buildAdminStatsPayload() {
+  ensureWeeklyFreshness();
+  let onlineNow = 0;
+  for (const c of wss.clients) {
+    if (c.readyState === WebSocket.OPEN) onlineNow++;
+  }
+  return {
+    weekKey: trafficStats.weekKey,
+    uniquePlayers: trafficStats.uniqueIds.length,
+    totalVisits: trafficStats.totalVisits,
+    roomsCreated: trafficStats.roomsCreated,
+    roundsPlayed: trafficStats.roundsPlayed,
+    matchesFinished: trafficStats.matchesFinished,
+    peakConcurrent: trafficStats.peakConcurrent,
+    onlineNow,
+    activeRooms: rooms.size,
+    leaderboardCount: leaderboard.size
+  };
 }
 
 function sanitizeAvatar(av) {
@@ -157,6 +270,7 @@ function recordHumanRoundResult(player, isRoundWinner, mode, isMatchEnd = false,
 }
 
 function getTopLeaderboard(limit = 10) {
+  ensureWeeklyFreshness();
   return [...leaderboard.values()]
     .filter((p) => (p.wins || 0) > 0)
     .sort((a, b) => b.wins - a.wins || b.bestScore - a.bestScore || b.lastWinAt - a.lastWinAt)
@@ -233,6 +347,9 @@ function createRoom(code, targetScore = 400, turnSec = 30) {
     nextRoundTimer: null
   };
   rooms.set(code, room);
+  ensureWeeklyFreshness();
+  trafficStats.roomsCreated++;
+  scheduleTrafficSave();
   return room;
 }
 
@@ -299,6 +416,7 @@ function buildPublicPlayersView(room, revealAll) {
 
 let _snapshotTimer = null;
 function saveRoomsSnapshot() {
+  saveTrafficStats();
   try {
     const list = [];
     const now = Date.now();
@@ -744,6 +862,9 @@ function processPendingBotTakeovers(room) {
 }
 
 function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
+  ensureWeeklyFreshness();
+  trafficStats.roundsPlayed++;
+  scheduleTrafficSave();
   clearRoomTimers(room);
   room.phase = 'round_end';
   room.deadline = 0;
@@ -840,6 +961,8 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
 
   broadcastPresence();
   if (endCheck) {
+    trafficStats.matchesFinished++;
+    scheduleTrafficSave();
     room.phase = 'match_end';
     room.matchWinner = {
       idx: endCheck.champion,
@@ -1171,6 +1294,39 @@ function handleMessage(ws, raw) {
     } catch {}
     return;
   }
+  if (m.t === 'admin_get_stats' || m.t === 'admin_reset_traffic' || m.t === 'admin_reset_leaderboard') {
+    const nm = String(m.name || '').trim();
+    const pin = String(m.pin || '').trim();
+    if (nm !== 'AdminYGY' || pin !== ADMIN_PIN) {
+      try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg: 'PIN Admin salah!' })); } catch {}
+      return;
+    }
+    if (m.t === 'admin_reset_traffic') {
+      trafficStats = {
+        weekKey: getWeekKeyWIB(),
+        uniqueIds: [],
+        totalVisits: 0,
+        roomsCreated: 0,
+        roundsPlayed: 0,
+        matchesFinished: 0,
+        peakConcurrent: 0
+      };
+      saveTrafficStats();
+      try { ws.send(JSON.stringify({ t: 'notice', msg: 'Statistik trafik mingguan berhasil di-reset!' })); } catch {}
+    } else if (m.t === 'admin_reset_leaderboard') {
+      leaderboardWeekKey = getWeekKeyWIB();
+      leaderboard.clear();
+      saveLeaderboard();
+      broadcastPresence();
+      try { ws.send(JSON.stringify({ t: 'notice', msg: 'Top Pemain berhasil di-reset!' })); } catch {}
+    }
+    try {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: 'admin_stats', resetType: m.t, stats: buildAdminStatsPayload() }));
+      }
+    } catch {}
+    return;
+  }
   const PAUSABLE_ACTIONS = new Set(['draw', 'take', 'meld', 'discard', 'overflow_discard', 'close', 'ready', 'fill_bots', 'kick_bot', 'pick_seat', 'rematch']);
   if (_shuttingDown && PAUSABLE_ACTIONS.has(m.t)) {
     try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg: 'Permainan dijeda sementara karena pembaruan sedang berlangsung.' })); } catch {}
@@ -1190,6 +1346,18 @@ function handleMessage(ws, raw) {
   } : null;
 
   if (m.t === 'presence_hello') {
+    ensureWeeklyFreshness();
+    if (!ws._countedTraffic) {
+      ws._countedTraffic = true;
+      trafficStats.totalVisits++;
+      if (ws._clientId && !trafficStats.uniqueIds.includes(ws._clientId) && trafficStats.uniqueIds.length < 5000) {
+        trafficStats.uniqueIds.push(ws._clientId);
+      }
+      let curOnline = 0;
+      for (const c of wss.clients) if (c.readyState === WebSocket.OPEN) curOnline++;
+      if (curOnline > trafficStats.peakConcurrent) trafficStats.peakConcurrent = curOnline;
+      scheduleTrafficSave();
+    }
     const cleanName = String(m.name || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
     const cleanDev = String(m.device || 'Perangkat').trim().replace(/[\r\n\t]/g, '').slice(0, 32) || 'Perangkat';
     const cleanAvatar = sanitizeAvatar(m.avatar);
