@@ -1715,10 +1715,11 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(data);
     });
-  } else if (reqPath === '/icon-192.png' || reqPath === '/icon-512.png') {
-    fs.readFile(path.join(__dirname, reqPath.slice(1)), (errRead, data) => {
+  } else if (reqPath === '/icon-192.png' || reqPath === '/icon-512.png' || reqPath === '/favicon.ico') {
+    const fileName = reqPath === '/favicon.ico' ? 'icon-192.png' : reqPath.slice(1);
+    fs.readFile(path.join(__dirname, fileName), (errRead, data) => {
       if (errRead) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache, must-revalidate' });
       res.end(data);
     });
   } else if (reqPath === '/api/leaderboard') {
