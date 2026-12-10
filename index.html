@@ -2253,7 +2253,7 @@
             <label>Kode Meja
               <input id="kode" maxlength="8" value="" placeholder="Masukkan kode room" autocomplete="off">
             </label>
-            <button type="button" class="btn" id="bAcakKode" title="Buat kode meja acak">Acak</button>
+            <button type="button" class="btn" id="bAcakKode" title="Gabung ke room dengan kode">JOIN</button>
           </div>
         </div>
 
@@ -2278,7 +2278,7 @@
           </label>
         </div>
 
-        <button type="submit" id="bMasukMain" class="btn utama" style="width:100%">Masuk / Buat Meja</button>
+        <button type="submit" id="bMasukMain" class="btn utama" style="width:100%">Buat Room</button>
         <button type="button" id="bBot" class="btn utama" style="width:100%;display:none">Mulai vs AI</button>
       </form>
     </div>
@@ -3040,7 +3040,7 @@ function terbangKartu(cardObj, fromPt, toPt, opts = {}) {
 
   function step(now) {
     const raw = Math.min(1, (now - t0) / dur);
-    const posE = easeOutQuint(raw);
+    const posE = opts.ease === 'smooth' ? easeInOutCubic(raw) : easeOutQuint(raw);
     const flipE = easeInOutCubic(Math.min(1, Math.max(0, (raw - 0.12) / 0.76)));
 
     const x = fromPt.x + (toPt.x - fromPt.x) * posE;
@@ -3921,8 +3921,8 @@ function showRoomSplash(bots, code) {
   if (!rs) return;
   clearTimeout(_roomSplashTimer);
   _roomSplashShownAt = Date.now();
-  $('roomSplashTitle').textContent = bots ? 'Menyiapkan Meja Bot...' : 'Memasuki Meja...';
-  $('roomSplashCode').textContent = bots ? 'SOLO VS 3 BOT' : (String(code || 'MEJA1').trim().toUpperCase() || 'MEJA1');
+  $('roomSplashTitle').textContent = bots ? 'Menyiapkan Meja AI...' : (code ? 'Memasuki Room...' : 'Membuat Room...');
+  $('roomSplashCode').textContent = bots ? 'VS AI' : (String(code || '').trim().toUpperCase() || 'ROOM BARU');
   $('roomSplashSub').textContent = bots ? 'Mengatur kursi dan membagikan kartu...' : 'Menghubungkan ke server meja...';
   rs.classList.remove('sembunyi');
   rs.classList.add('aktif');
@@ -4416,7 +4416,7 @@ function showIncomingInvite(inv) {
       $('nama').value = detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
     }
     $('kode').value = inv.roomCode;
-    gabung(false);
+    gabung(false, 'join');
   };
 }
 
@@ -4497,6 +4497,11 @@ function sambungWS(onOpenFn) {
         sessionStorage.setItem('remi_session', JSON.stringify(sessionInfo));
         localStorage.setItem('remi_session', JSON.stringify(sessionInfo));
       } catch {}
+      return;
+    }
+    if (m.t === 'room_closed') {
+      keluarKeLobi();
+      pesan(m.msg || 'Room ditutup karena sudah tidak ada pemain.');
       return;
     }
     if (m.t === 'notice') {
@@ -4684,22 +4689,28 @@ function sambungWS(onOpenFn) {
               ? takerPlayer.melds[takerPlayer.melds.length - 1]
               : [];
             const meldCardIds = new Set(lastMeld.map((c) => c.id));
-            const meldTargetEl = takerIdx === S.me
-              ? (document.querySelector('#melds .grup:last-child') || getSeatEl(takerIdx))
-              : getSeatEl(takerIdx);
+            const myMeldGroupEl = takerIdx === S.me ? document.querySelector('#melds .grup:last-child') : null;
+            const meldTargetEl = myMeldGroupEl || getSeatEl(takerIdx);
             const meldPt = pusatRect(meldTargetEl, cw, ch);
             const seatPt = pusatRect(getSeatEl(takerIdx), cw, ch);
+            if (myMeldGroupEl) myMeldGroupEl.style.opacity = '0';
+            const revealMeldGroup = () => { if (myMeldGroupEl) myMeldGroupEl.style.opacity = ''; };
+
             if (handItems.length > 0) {
               handItems.forEach((item, idx) => {
                 setTimeout(() => {
-                  terbangKartu(item.card, item.pt, oldDiscardBoxPt, {
-                    duration: 400, highlight: true,
-                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.16, scale1: 0.92, arc: 36
+                  terbangKartu(item.card, item.pt, meldPt, {
+                    duration: 650, ease: 'smooth', highlight: true,
+                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.18, scale1: takerIdx === S.me ? 0.96 : 0.88, arc: 44
                   });
-                }, idx * 75);
+                }, idx * 90);
               });
             }
-            const baseDelay = handItems.length > 0 ? (340 + (handItems.length - 1) * 75) : 0;
+            const baseDelay = handItems.length > 0 ? (260 + (handItems.length - 1) * 90) : 0;
+            let lastMeldIdx = -1;
+            reversedTaken.forEach((item, idx) => {
+              if (meldCardIds.has(item.card.id)) lastMeldIdx = idx;
+            });
             reversedTaken.forEach((item, idx) => {
               const isInMeld = meldCardIds.has(item.card.id);
               const handCardEl = (!isInMeld && takerIdx === S.me)
@@ -4712,18 +4723,25 @@ function sambungWS(onOpenFn) {
               const targetRot = handCardEl ? (parseFloat(handCardEl.style.getPropertyValue('--rot')) || 0) : 0;
               setTimeout(() => {
                 terbangKartu(item.card, item.pt, destPt, {
-                  duration: 540,
-                  holdMs: isInMeld ? 180 : 0,
+                  duration: 640,
+                  ease: 'smooth',
+                  holdMs: isInMeld ? 200 : 0,
                   highlight: true,
                   rot0: ((idx % 3) - 1) * 5,
                   rot1: targetRot,
-                  scale0: 1.14,
+                  scale0: 1.16,
                   scale1: isInMeld ? (takerIdx === S.me ? 0.96 : 0.88) : (takerIdx === S.me ? 1 : 0.85),
-                  arc: 30,
-                  onLand: () => { if (handCardEl) handCardEl.style.opacity = ''; }
+                  arc: 38,
+                  onLand: () => {
+                    if (handCardEl) handCardEl.style.opacity = '';
+                    if (idx === lastMeldIdx || (lastMeldIdx === -1 && idx === reversedTaken.length - 1)) {
+                      revealMeldGroup();
+                    }
+                  }
                 });
-              }, baseDelay + idx * 105);
+              }, baseDelay + idx * 125);
             });
+            if (reversedTaken.length === 0) setTimeout(revealMeldGroup, baseDelay + 660);
             bunyi('tarik');
           } else if (isDeckDraw) {
             const deckNowPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
@@ -4923,7 +4941,7 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-invite-id]');
   if (btn && !btn.disabled) return inviteOnlinePlayer(btn.dataset.inviteId);
   const jBtn = e.target.closest('[data-join-room]');
-  if (jBtn) { $('kode').value = jBtn.dataset.joinRoom; return gabung(false); }
+  if (jBtn) { $('kode').value = jBtn.dataset.joinRoom; return gabung(false, 'join'); }
   const tbBtn = e.target.closest('[data-takebot-room]');
   if (tbBtn) return takeoverBotRoom(tbBtn.dataset.takebotRoom);
   const spBtn = e.target.closest('[data-spectate-room]');
@@ -4931,19 +4949,19 @@ document.addEventListener('click', (e) => {
 });
 if (!autoRejoiningOnBoot) connectLobbyPresence();
 
-function gabung(bots) {
-  const kodeVal = ($('kode').value || '').trim();
-  if (!bots && !kodeVal) {
+function gabung(bots, mode = 'create') {
+  const kodeVal = ($('kode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (!bots && mode === 'join' && !kodeVal) {
     pesan('Masukkan kode room terlebih dahulu.');
     $('kode').focus();
     return;
   }
   ensureAudio();
   manualLeave = false;
-  const roomKode = kodeVal || (bots ? ('AI' + Math.random().toString(36).slice(2, 6).toUpperCase()) : '');
+  const roomKode = bots ? ('AI' + Math.random().toString(36).slice(2, 6).toUpperCase()) : kodeVal;
   showRoomSplash(bots, roomKode);
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
-  sambungWS(() => kirim({ t:'join', name:$('nama').value, avatar: localProfile.avatar || '', room: roomKode, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
+  sambungWS(() => kirim({ t:'join', mode: bots ? 'create' : mode, name:$('nama').value, avatar: localProfile.avatar || '', room: roomKode, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
 }
 function tutupTopModal() {
   const modal = $('topModal');
@@ -5070,11 +5088,8 @@ $('bTopLobby').onclick = () => { $('bantuanPopover').classList.remove('buka'); b
 if ($('bProfilLobby')) $('bProfilLobby').onclick = () => { bunyi('klik'); bukaProfilModal(); };
 if ($('bBukaProfil')) $('bBukaProfil').onclick = () => { bunyi('klik'); bukaProfilModal(); };
 $('bAcakKode').onclick = () => {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'VIP';
-  for (let i = 0; i < 3; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  $('kode').value = code;
   bunyi('klik');
+  gabung(false, 'join');
 };
 $('bAturanLobby').onclick = (e) => {
   e.stopPropagation();
@@ -5083,11 +5098,11 @@ $('bAturanLobby').onclick = (e) => {
   $('bantuanPopover').classList.toggle('buka');
   bunyi('klik');
 };
-$('gabung').addEventListener('submit', (e) => { e.preventDefault(); gabung(false); });
+$('gabung').addEventListener('submit', (e) => { e.preventDefault(); gabung(false, 'create'); });
 $('bBot').onclick = () => gabung(true);
 if (_inviteRoom) {
   if ($('nama').value.trim()) {
-    setTimeout(() => gabung(false), 120);
+    setTimeout(() => gabung(false, 'join'), 120);
   } else {
     $('tabOnline').click();
     const badge = document.querySelector('#masuk .lobby-badge');
