@@ -3959,7 +3959,7 @@ function hideRoomSplash(immediate) {
 }
 
 function attemptReconnect() {
-  if (manualLeave || !sessionInfo) return;
+  if (manualLeave || !sessionInfo || _updateCountdownTimer) return;
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   if (ws) { try { ws.close(); } catch {} ws = null; }
   clearTimeout(reconnectTimer);

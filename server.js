@@ -344,7 +344,7 @@ function saveRoomsSnapshot() {
 }
 
 function scheduleSnapshotSave() {
-  if (_snapshotTimer) return;
+  if (_shuttingDown || _snapshotTimer) return;
   _snapshotTimer = setTimeout(() => {
     _snapshotTimer = null;
     saveRoomsSnapshot();
@@ -2044,6 +2044,7 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('close', () => {
+    if (_shuttingDown) return;
     detachSocketFromRoom(ws);
     broadcastPresence();
   });
@@ -2087,7 +2088,6 @@ function handleGracefulShutdown(sig) {
     }
   }
   const finishShutdown = () => {
-    saveRoomsSnapshot();
     try { wss.close(); } catch {}
     try { server.close(() => process.exit(0)); } catch { process.exit(0); }
     setTimeout(() => process.exit(0), 800).unref();
