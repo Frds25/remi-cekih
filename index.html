@@ -1048,6 +1048,36 @@
   .ular .card.baru::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber-bright); border: 1.5px solid #fff; }
   .ular .card.awal::before { content: 'awal'; position: absolute; bottom: 2px; left: 2px; z-index: 2; font: 700 8px sans-serif; line-height: 11px; padding: 0 3px; border-radius: 3px; background: #0d9488; color: #fff; }
 
+  /* Smart PWA Install Modal */
+  .install-card-head {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .install-app-icon {
+    width: 54px; height: 54px; border-radius: 13px; flex: none;
+    border: 1.5px solid rgba(251, 191, 36, 0.5);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    object-fit: cover; background: #000;
+  }
+  .install-steps {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px; border-radius: 9px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-size: .78rem; color: var(--text); line-height: 1.45;
+  }
+  .install-step-row { display: flex; align-items: flex-start; gap: 8px; }
+  .install-step-num {
+    width: 20px; height: 20px; border-radius: 50%; flex: none;
+    background: var(--felt-1); border: 1px solid var(--accent-bright);
+    color: var(--accent-bright); font-size: .7rem; font-weight: 800;
+    display: grid; place-items: center; margin-top: 1px;
+  }
+  .install-hint-note {
+    font-size: .7rem; color: var(--muted); line-height: 1.4;
+    padding: 7px 10px; border-radius: 7px;
+    background: rgba(217, 119, 6, 0.08);
+    border: 1px solid rgba(217, 119, 6, 0.28);
+  }
+
   /* Modals */
   .modal-backdrop {
     position: fixed; inset: 0; z-index: 135; padding: 12px;
@@ -2163,6 +2193,7 @@
 <div id="topModal" class="modal-backdrop" style="z-index:156" role="dialog" aria-modal="true" aria-label="Top Pemain Non-Bot"></div>
 <div id="profileModal" class="modal-backdrop" style="z-index:158" role="dialog" aria-modal="true" aria-label="Profil & Pencapaian"></div>
 <div id="inviteModal" class="modal-backdrop" style="z-index:160" role="dialog" aria-modal="true" aria-label="Undangan Meja"></div>
+<div id="installModal" class="modal-backdrop" style="z-index:162" role="dialog" aria-modal="true" aria-label="Pasang Aplikasi Remi Cekih"></div>
 
 <div id="masuk">
   <nav class="lobby-nav">
@@ -6714,28 +6745,153 @@ if ('serviceWorker' in navigator) {
   });
 }
 let _deferredInstallPrompt = null;
+const INSTALL_DISMISS_KEY = 'remi_install_dismissed_at';
+
+function isStandalonePwa() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  } catch { return false; }
+}
+
+function getInstallEnv() {
+  const ua = navigator.userAgent || '';
+  const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|BytedanceWebview|TikTok|Telegram/i.test(ua);
+  const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  return { isInApp, isIos, isAndroid };
+}
+
+function updateInstallBtnVisibility() {
+  const btn = $('bInstallApp');
+  if (!btn) return;
+  btn.style.display = isStandalonePwa() ? 'none' : 'inline-flex';
+}
+
+function tutupInstallModal(rememberDismiss = false) {
+  const modal = $('installModal');
+  if (modal) { modal.classList.remove('buka'); modal.innerHTML = ''; }
+  if (rememberDismiss) {
+    try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch {}
+  }
+}
+
+function bukaInstallModal() {
+  if (isStandalonePwa()) return;
+  const modal = $('installModal');
+  if (!modal) return;
+  const { isInApp, isIos } = getInstallEnv();
+  const hasNative = !!_deferredInstallPrompt;
+
+  let bodyHTML = '';
+  let primaryBtnHTML = '';
+  if (isInApp) {
+    bodyHTML = `<div class="install-steps">
+      <div class="install-step-row"><span class="install-step-num">1</span><span>Kamu sedang membuka dari browser di dalam aplikasi (WhatsApp/IG/Telegram).</span></div>
+      <div class="install-step-row"><span class="install-step-num">2</span><span>Ketuk <b>ikon titik tiga (⋮)</b> atau <b>Share</b>, lalu pilih <b>Buka di Chrome / Safari</b> agar aplikasi bisa dipasang.</span></div>
+    </div>`;
+    primaryBtnHTML = `<button type="button" class="btn utama" id="bInstallCopyUrl">Salin Link Web</button>`;
+  } else if (hasNative) {
+    bodyHTML = `<div class="install-steps">
+      <div class="install-step-row"><span class="install-step-num">✓</span><span>Pasang <b>Remi Cekih</b> ke layar utama untuk tampilan layar penuh tanpa bar browser dan akses sekali ketuk.</span></div>
+    </div>
+    <div class="install-hint-note">Khusus HP Xiaomi/Oppo/Vivo: jika ikon belum muncul setelah dipasang, aktifkan izin <b>Pintasan layar utama</b> di pengaturan aplikasi Chrome.</div>`;
+    primaryBtnHTML = `<button type="button" class="btn utama" id="bInstallNow">Pasang Sekarang</button>`;
+  } else if (isIos) {
+    bodyHTML = `<div class="install-steps">
+      <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>Share (⬆)</b> di bagian bawah atau atas layar <b>Safari</b>.</span></div>
+      <div class="install-step-row"><span class="install-step-num">2</span><span>Gulir lalu pilih <b>"Tambah ke Layar Utama" (Add to Home Screen)</b>, kemudian tekan <b>Tambah</b>.</span></div>
+    </div>`;
+  } else {
+    bodyHTML = `<div class="install-steps">
+      <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>titik tiga (⋮)</b> di pojok kanan atas Chrome (atau ikon install di kolom alamat Desktop).</span></div>
+      <div class="install-step-row"><span class="install-step-num">2</span><span>Pilih <b>"Tambahkan ke layar utama"</b> lalu tekan <b>Instal / Tambahkan</b>.</span></div>
+    </div>
+    <div class="install-hint-note">Jika tidak muncul di layar utama HP (Xiaomi/Oppo/Vivo), aktifkan izin <b>Pintasan layar utama</b> untuk Chrome di Setelan HP.</div>`;
+  }
+
+  modal.innerHTML = `<div class="modal-panel">
+    <div class="ambil-head">
+      <b>Pasang Aplikasi</b>
+      <button type="button" class="pop-tutup" id="bInstallCloseX" aria-label="Tutup">✕</button>
+    </div>
+    <div class="install-card-head">
+      <img src="/icon-192.png?v=37" alt="Ikon Remi Cekih" class="install-app-icon">
+      <div>
+        <div style="font-size:1rem;font-weight:800;color:var(--text)">Remi Cekih</div>
+        <div class="kecil">Main layar penuh & lebih cepat dari Layar Utama</div>
+      </div>
+    </div>
+    ${bodyHTML}
+    <div class="modal-actions">
+      <button type="button" class="btn" id="bInstallLater" style="margin-right:auto">Nanti Saja</button>
+      ${primaryBtnHTML}
+    </div>
+  </div>`;
+  modal.classList.add('buka');
+
+  $('bInstallCloseX').onclick = () => tutupInstallModal(true);
+  $('bInstallLater').onclick = () => tutupInstallModal(true);
+  if ($('bInstallNow')) {
+    $('bInstallNow').onclick = async () => {
+      bunyi('klik');
+      if (!_deferredInstallPrompt) return;
+      _deferredInstallPrompt.prompt();
+      try {
+        const res = await _deferredInstallPrompt.userChoice;
+        if (res && res.outcome === 'accepted') {
+          pesan('Remi Cekih berhasil dipasang ke layar utama!', true);
+        }
+      } catch {}
+      _deferredInstallPrompt = null;
+      tutupInstallModal(true);
+      updateInstallBtnVisibility();
+    };
+  }
+  if ($('bInstallCopyUrl')) {
+    $('bInstallCopyUrl').onclick = async () => {
+      bunyi('klik');
+      try {
+        await navigator.clipboard.writeText(location.origin);
+        pesan('Link disalin! Buka di Chrome atau Safari lalu tempel link-nya.', true);
+      } catch {
+        pesan('Salin alamat: ' + location.origin);
+      }
+    };
+  }
+}
+
+updateInstallBtnVisibility();
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   _deferredInstallPrompt = e;
-  const btn = $('bInstallApp');
-  if (btn) btn.style.display = 'inline-flex';
+  updateInstallBtnVisibility();
 });
+
 window.addEventListener('appinstalled', () => {
   _deferredInstallPrompt = null;
-  const btn = $('bInstallApp');
-  if (btn) btn.style.display = 'none';
+  tutupInstallModal(true);
+  updateInstallBtnVisibility();
 });
+
 if ($('bInstallApp')) {
-  $('bInstallApp').onclick = async () => {
-    if (!_deferredInstallPrompt) return;
+  $('bInstallApp').onclick = () => {
     bunyi('klik');
-    _deferredInstallPrompt.prompt();
-    try { await _deferredInstallPrompt.userChoice; } catch {}
-    _deferredInstallPrompt = null;
-    $('bInstallApp').style.display = 'none';
+    bukaInstallModal();
   };
 }
 
+// Tampilkan pop-up ajakan pasang aplikasi sekali saat masuk lobi (jika belum terpasang & tidak baru ditutup)
+setTimeout(() => {
+  if (isStandalonePwa() || S.phase !== 'lobby' || autoRejoiningOnBoot) return;
+  const anyModalOpen = document.querySelector('.modal-backdrop.buka');
+  if (anyModalOpen) return;
+  try {
+    const lastDismiss = Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0);
+    if (lastDismiss && (Date.now() - lastDismiss) < 24 * 60 * 60 * 1000) return;
+  } catch {}
+  bukaInstallModal();
+}, 3200);
 </script>
 </body>
 </html>
