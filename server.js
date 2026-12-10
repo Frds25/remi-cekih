@@ -2079,17 +2079,24 @@ function handleGracefulShutdown(sig) {
     seconds: 10,
     msg: 'Pembaruan sedang berlangsung'
   });
+  let activeClients = 0;
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
+      activeClients++;
       try { client.send(payload); } catch {}
     }
   }
-  setTimeout(() => {
+  const finishShutdown = () => {
     saveRoomsSnapshot();
     try { wss.close(); } catch {}
     try { server.close(() => process.exit(0)); } catch { process.exit(0); }
-    setTimeout(() => process.exit(0), 1000).unref();
-  }, 8500);
+    setTimeout(() => process.exit(0), 800).unref();
+  };
+  if (activeClients === 0) {
+    finishShutdown();
+  } else {
+    setTimeout(finishShutdown, 8500);
+  }
 }
 
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
