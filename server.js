@@ -1282,7 +1282,7 @@ function handleMessage(ws, raw) {
     const payload = JSON.stringify({ t: 'update_countdown', seconds: 10, msg: 'Pembaruan sedang berlangsung' });
     let count = 0;
     for (const client of wss.clients) {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
+      if (client.readyState === WebSocket.OPEN) {
         count++;
         try { client.send(payload); } catch {}
       }
