@@ -5019,15 +5019,12 @@ if (_inviteRoom) {
 }
 $('bKeluar').onclick = () => { bunyi('klik'); keluarKeLobi(); };
 
-function cekBisaSambungMeja(meldCards, selectedCard, playerMelds) {
-  if (!selectedCard || !meldCards) return false;
-  const playerHasSeri = (playerMelds || []).some(m => isSeriLokal(m));
-  if (!playerHasSeri && !isSeriLokal(meldCards)) return false;
-  return cekMeldLokal([...meldCards, selectedCard]);
+function cekBisaSambungMeja() {
+  return false;
 }
 
 function gruppHTML(m, i, owner, selectedCard, playerMelds) {
-  const canExt = selectedCard && cekBisaSambungMeja(m, selectedCard, playerMelds);
+  const canExt = owner === S.me && selectedCard && cekBisaSambungMeja(m, selectedCard, playerMelds);
   return `<span class="grup ${canExt ? 'bisa-sambung' : ''}" data-owner="${owner}" data-meld="${i}">${sortMeldCardsLokal(m).map((c) => face(c,'mini')).join('')}</span>`;
 }
 
@@ -5524,7 +5521,7 @@ function syncSelectionUI() {
   document.querySelectorAll('#felt .grup[data-owner][data-meld]').forEach(gEl => {
     const oIdx = +gEl.dataset.owner, mIdx = +gEl.dataset.meld;
     const mCards = S.players[oIdx] && S.players[oIdx].melds && S.players[oIdx].melds[mIdx];
-    gEl.classList.toggle('bisa-sambung', !!(selectedSingleCard && mCards && cekBisaSambungMeja(mCards, selectedSingleCard, myMelds)));
+    gEl.classList.toggle('bisa-sambung', !!(oIdx === S.me && selectedSingleCard && mCards && cekBisaSambungMeja(mCards, selectedSingleCard, myMelds)));
   });
   // Update Buangan button count & Batal Pilih pill
   const bBuang = $('bBuang');
@@ -5606,18 +5603,8 @@ function showDragGhost(cardObj, clientX, clientY) {
   ghost.style.transform = `translate3d(${(clientX - gw / 2).toFixed(1)}px, ${(clientY - gh * 0.7).toFixed(1)}px, 0) scale(1.06)`;
 }
 
-function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
-  if (hideAllHandsForDeal || S.phase !== 'play' || S.turn !== S.me) return;
-  if (S.step === 'overflow') return pesan('Buang dulu kartu kelebihan yang tertutup.');
-  if (S.step !== 'act') return pesan('Tarik kartu terlebih dahulu sebelum menyambung.');
-  const { cw, ch } = getCardMetrics();
-  if (!srcPt) {
-    const srcEl = document.querySelector(`#tangan .card[data-id="${cardId}"]`);
-    srcPt = pusatRect(srcEl || $('tangan'), cw, ch);
-  }
-  myPendingMelds = [srcPt];
-  pendingClearSel = true;
-  kirim({ t:'extend', owner: ownerIdx, meld: meldIdx, id: cardId });
+function sambungKartuById() {
+  return pesan('Kombinasi yang sudah turun di meja tidak dapat disambung lagi.');
 }
 
 function buangKartuById(chosenId, srcPt = null) {
