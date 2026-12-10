@@ -6850,17 +6850,24 @@ let _updateCountdownTimer = null;
 function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung') {
   if (_updateCountdownTimer) return;
   let sisa = Math.max(1, Math.round(Number(seconds) || 10));
-  let banner = $('updateCountdownBanner');
-  if (!banner) {
-    banner = document.createElement('div');
-    banner.id = 'updateCountdownBanner';
-    banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:linear-gradient(135deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:14px;padding:10px 18px;box-shadow:0 12px 32px rgba(0,0,0,.65);display:flex;align-items:center;gap:10px;color:#f3f5ec;font-size:.86rem;max-width:calc(100vw - 24px);text-align:left;';
-    document.body.appendChild(banner);
+  let overlay = $('updateCountdownBanner');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'updateCountdownBanner';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(4,12,8,.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
+    document.body.appendChild(overlay);
   }
-  const renderBanner = () => {
-    banner.innerHTML = `<span style="font-size:1.1rem">🔄</span><span><b>${esc(msg)}</b> — memuat ulang otomatis dalam <b style="color:#facc15;font-family:'IBM Plex Mono',monospace">${sisa}</b> detik...</span>`;
+  const renderOverlay = () => {
+    overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)">
+      <div style="font-size:1.8rem;margin-bottom:8px">🔄</div>
+      <div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">${esc(msg)}</div>
+      <div style="font-size:.84rem;opacity:.88;line-height:1.45;margin-bottom:14px">Seluruh permainan dijeda sementara hingga pembaruan &amp; muat ulang selesai.</div>
+      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid rgba(212,175,55,.45);border-radius:999px;padding:6px 16px;font-size:.86rem">
+        Memuat ulang dalam <b style="color:#facc15;font-family:'IBM Plex Mono',monospace;font-size:1rem">${sisa}</b> detik
+      </div>
+    </div>`;
   };
-  renderBanner();
+  renderOverlay();
   _updateCountdownTimer = setInterval(() => {
     sisa -= 1;
     if (sisa <= 0) {
@@ -6869,7 +6876,7 @@ function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung
       location.reload();
       return;
     }
-    renderBanner();
+    renderOverlay();
   }, 1000);
 }
 
