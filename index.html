@@ -656,7 +656,7 @@
     width: var(--hcw); height: calc(var(--hcw)*1.42);
     background: var(--card-bg); border: 1px solid rgba(0,0,0,0.22);
     border-radius: 6px; overflow: hidden; opacity: .96;
-    box-shadow: 0 14px 28px rgba(0,0,0,0.65), 0 0 0 2px var(--amber-bright);
+    box-shadow: 0 10px 22px rgba(0,0,0,0.42), 0 0 0 2px var(--amber-bright);
     will-change: transform; display: none;
   }
   #dragGhost svg { width: 100%; height: 100%; display: block; }
@@ -744,7 +744,7 @@
   .kartu-sisi {
     position: absolute; inset: 0; border-radius: 6px; overflow: hidden;
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    box-shadow: 0 12px 24px rgba(0,0,0,0.55);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.34);
   }
   .kartu-sisi.belakang {
     border: 1.5px solid #f1f5f9;
@@ -756,7 +756,7 @@
   }
   .kartu-sisi.depan { background: #fff; border: 1.5px solid #cbd5e1; transform: rotateY(180deg); }
   .kartu-sisi.depan svg { width: 100%; height: 100%; display: block; }
-  .kartu-anim.tutup-highlight .kartu-sisi { box-shadow: 0 0 0 3px var(--amber-bright), 0 16px 32px rgba(0,0,0,0.65); }
+  .kartu-anim.tutup-highlight .kartu-sisi { box-shadow: 0 0 0 2px var(--amber-bright), 0 8px 18px rgba(0,0,0,0.38); }
 
   #bannerRonde {
     position: fixed; top: 14%; left: 50%; transform: translate(-50%, -50%) scale(.96);
