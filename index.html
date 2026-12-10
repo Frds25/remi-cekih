@@ -2743,8 +2743,8 @@ function updateMicButtonUI() {
   if (!btn) return;
   const hasHumanPeers = getAllHumanRtcTargets().length > 0;
   const micAllowed = S.phase === 'lobby' || hasHumanPeers;
-  btn.disabled = !ws || !S.players.length;
-  btn.style.display = S.players.length ? 'inline-flex' : 'none';
+  btn.disabled = !ws || (!S.players.length && !S.isSpectator);
+  btn.style.display = (S.players.length || S.isSpectator) ? 'inline-flex' : 'none';
   btn.style.opacity = micAllowed ? '' : '0.55';
   btn.classList.toggle('mic-on', micActive);
   btn.innerHTML = micActive ? SVG_MIC_ON : SVG_MIC_OFF;
@@ -3030,6 +3030,17 @@ async function toggleMic() {
         } catch {
           localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         }
+        localMicStream.getAudioTracks().forEach(t => {
+          t.onended = () => {
+            if (!micActive) return;
+            micActive = false;
+            const mk = getMyRtcId();
+            if (mk) speakingPeers.delete(mk);
+            syncSpeakingUI();
+            kirim({ t: 'mic_state', on: false });
+            updateMicButtonUI();
+          };
+        });
         const resLocal = attachAnalyserToStream(localMicStream);
         if (resLocal) { localMicSource = resLocal.source; localMicAnalyser = resLocal.analyser; }
       } else {
@@ -3049,6 +3060,9 @@ async function toggleMic() {
       localMicStream.getAudioTracks().forEach(t => { t.enabled = false; });
     }
     micActive = false;
+    const mk = getMyRtcId();
+    if (mk) speakingPeers.delete(mk);
+    syncSpeakingUI();
     kirim({ t: 'mic_state', on: false });
     bunyi('klik');
     updateMicButtonUI();
@@ -3057,6 +3071,7 @@ async function toggleMic() {
 
 // ---------- Koneksi WebSocket & Reconnect ----------
 function keluarKeLobi() {
+  if ($('terbangLayer')) $('terbangLayer').innerHTML = '';
   cleanupAllRTC();
   manualLeave = true;
   sessionInfo = null;
