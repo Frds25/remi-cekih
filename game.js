@@ -480,18 +480,18 @@ function findBestMelds(hand) {
   return best;
 }
 
-function scoreHandAndTable(player) {
+function scoreHandAndTable(player, allowNoSeriWin = false) {
   const tableMelds = player.melds || [];
   const hand = player.hand || [];
   const tableHasSeri = tableMelds.some((m) => isSeriMeld(m));
-  const arr = bestHandArrangement(hand, tableHasSeri || !player.took);
+  const arr = bestHandArrangement(hand, tableHasSeri || allowNoSeriWin);
   const allMelds = [...tableMelds, ...arr.melds];
   const anySeri = tableHasSeri || arr.hasSeri;
 
   const usedInHand = new Set(arr.melds.flat());
   const leftover = hand.filter((c) => !usedInHand.has(c));
 
-  if (player.took && !anySeri) {
+  if (!allowNoSeriWin && !anySeri) {
     const allCards = [...tableMelds.flat(), ...hand];
     const minus = sumRawVal(allCards);
     return {
