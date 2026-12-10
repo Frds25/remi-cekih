@@ -172,7 +172,7 @@
   /* Popover Tips & Peraturan */
   #bantuanPopover {
     position: fixed; top: 56px; right: 16px; width: min(420px, calc(100vw - 24px));
-    max-height: calc(100dvh - 72px); overflow-y: auto;
+    max-height: calc(100vh - 72px); max-height: calc(100dvh - 72px); overflow-y: auto;
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px;
     box-shadow: 0 16px 40px rgba(0,0,0,0.65); padding: 14px; z-index: 155; display: none;
   }
@@ -381,20 +381,36 @@
     0% { box-shadow: 0 0 0 3px var(--accent-bright); }
     100% { box-shadow: -2px 3px 8px rgba(0,0,0,0.4); }
   }
+  @keyframes cekihPulse {
+    0%, 100% { box-shadow: 0 0 0 2.5px var(--purple), 0 0 12px rgba(168, 85, 247, 0.75); }
+    50% { box-shadow: 0 0 0 3.5px #e9d5ff, 0 0 18px rgba(192, 132, 252, 0.95); }
+  }
   .card.ungu-cekih {
-    box-shadow: 0 0 0 2.5px var(--purple) !important;
-    border: 2px solid var(--purple);
-    transform: translateY(-6px) scale(1.04);
+    position: relative;
+    z-index: 20 !important;
+    box-shadow: 0 0 0 2.5px var(--purple), 0 0 12px rgba(168, 85, 247, 0.75) !important;
+    border: 2px solid #d8b4fe;
+    transform: translateY(-7px) scale(1.06);
+    animation: cekihPulse 1.3s ease-in-out infinite;
+  }
+  .card.ungu-cekih::after,
+  .ular .card.ungu-cekih::after {
+    content: 'CEKIH!'; position: absolute; top: auto; bottom: 2px; left: 2px; right: 2px;
+    width: auto; height: auto;
+    font: 800 7px/1.2 sans-serif; text-align: center; padding: 1px 2px; border-radius: 3px;
+    background: #9333ea; color: #fff; border: 1px solid #f3e8ff; pointer-events: none; z-index: 3;
   }
   .card.ungu-cekih.pilih-ungu {
     box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--purple) !important;
-    transform: translateY(-10px) scale(1.06);
+    transform: translateY(-10px) scale(1.08);
   }
   .card.cekih-buangan-info { box-shadow: 0 0 0 2px var(--cyan); }
-  .card.cekih-buangan-info::after {
-    content: 'TERBUANG'; position: absolute; bottom: 2px; left: 2px; right: 2px;
-    font: 700 6px sans-serif; text-align: center; padding: 1px 2px; border-radius: 3px;
-    background: var(--cyan); color: #082f49; pointer-events: none;
+  .card.cekih-buangan-info::after,
+  .ular .card.cekih-buangan-info::after {
+    content: 'TERBUANG'; position: absolute; top: auto; bottom: 2px; left: 2px; right: 2px;
+    width: auto; height: auto;
+    font: 700 6px/1.2 sans-serif; text-align: center; padding: 1px 2px; border-radius: 3px;
+    background: var(--cyan); color: #082f49; border: none; pointer-events: none; z-index: 3;
   }
   .card.tertutup-overflow {
     border: 2px solid var(--amber-bright);
@@ -1021,9 +1037,9 @@
   .ular-history-cards .card { width: calc(var(--mw) * 0.92); height: calc(var(--mw) * 0.92 * 1.42); cursor: pointer; filter: brightness(.85); }
   .ular-history-cards .card + .card { margin-left: calc(var(--mw) * -0.36); }
   .ular {
-    position: relative; width: 100%; flex: 1 1 auto; min-height: calc(var(--dw)*1.42 + 14px);
+    position: relative; width: 100%; flex: 0 0 auto; min-height: calc(var(--dw)*1.42 + 16px);
     display: flex; align-items: center; justify-content: center; flex-wrap: nowrap;
-    padding: 8px 4px 4px; overflow: visible;
+    padding: 10px 4px 4px; overflow: visible;
   }
   .ular .card { position: relative; flex: none; width: var(--dw); height: calc(var(--dw)*1.42); cursor: pointer; transition: transform .16s ease, box-shadow .16s ease; }
   .ular .card + .card { margin-left: var(--d-overlap, -8px); }
@@ -1040,7 +1056,7 @@
   }
   .modal-backdrop.buka { display: grid; animation: munculPop .14s ease-out; }
   .modal-panel {
-    width: min(440px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto;
+    width: min(440px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--border-strong); border-radius: 12px;
     padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
@@ -1954,7 +1970,7 @@
   /* Splash Screen: kocok kartu (aktif penuh di Windows & Mobile) */
   #splashScreen{
     gap:clamp(10px,3vh,26px);
-    height:100dvh; max-height:100dvh; overflow:hidden;
+    height:100vh; height:100dvh; max-height:100vh; max-height:100dvh; overflow:hidden;
     padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
     background:radial-gradient(ellipse 75% 55% at 50% 44%,var(--felt-1) 0%,var(--felt-2) 52%,var(--bg) 100%);
     transition:opacity .45s ease,transform .45s ease;
@@ -5396,8 +5412,8 @@ function render() {
           <span style="display:flex;align-items:center;gap:6px"><span class="kecil">Buangan (${L} • 7 aktif)</span>${L ? `<button type="button" class="btn-mini" id="bLihatBuangan" title="Lihat semua kartu buangan secara jelas">🔍 Lihat</button>` : ''}</span>
           ${depth ? `<span style="display:flex;align-items:center;gap:6px"><span class="kecil" style="color:var(--emas);font-weight:bold">Dipilih: ${depth}</span>${mine && S.step === 'draw' ? `<button type="button" class="btn-mini emas" id="bAmbilCepat">Ambil (${depth})</button>` : ''}</span>` : ''}
         </div>
-        ${historyHTML}
         <div class="ular" style="${ularStyle}">${ular || '<span class="kecil">Buangan masih kosong</span>'}</div>
+        ${historyHTML}
       </div>`;
   }
 
