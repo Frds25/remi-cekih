@@ -244,10 +244,7 @@ function findDiscardWin(p, c) {
       best = { tutupan: t, melds: ms };
     }
   }
-  if (best) return best;
-
-  const full = partitionMelds(all, needSeri);
-  return full ? { tutupan: c, melds: full } : null;
+  return best;
 }
 
 function getCekihSyncInfo(player, discard, deadCards, lock) {
