@@ -40,6 +40,8 @@
     --danger: #dc2626;
     --danger-container: #93000a;
     --danger-soft: #ffb4ab;
+    --rubi: #b91c1c;
+    --emas: #f59e0b;
     --cyan: #38bdf8;
     --purple: #8b5cf6;
     --cw: clamp(32px, min(5.6vw, 7.6vh), 68px);
@@ -609,25 +611,36 @@
     cursor: grab; transform-origin: 50% 150%;
     transform: rotate(var(--rot, 0deg)) translateY(var(--arc, 0px));
     box-shadow: -2px 3px 8px rgba(0,0,0,0.4);
-    transition: transform .34s cubic-bezier(0.22, 1.24, 0.36, 1), box-shadow .16s ease, opacity .15s ease;
+    transition: transform .22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .16s ease, opacity .16s ease;
     overflow: visible;
     will-change: transform;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
   }
   @keyframes kartuMasukSpring {
-    0% { opacity: 0; transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 24px)) scale(0.84); }
-    62% { opacity: 1; transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) + 4px)) scale(1.06); }
+    0% { opacity: 0; transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 20px)) scale(0.92); }
     100% { opacity: 1; transform: rotate(var(--rot, 0deg)) translateY(var(--arc, 0px)) scale(1); }
   }
   #tangan .card.baru-masuk {
-    animation: kartuMasukSpring .38s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+    animation: kartuMasukSpring .28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   #tangan .card svg { border-radius: 4px; }
   #tangan .card:active { cursor: grabbing; }
   #tangan .card + .card { margin-left: var(--overlap); }
-  #tangan .card:hover { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 10px)) scale(1.03); z-index: 25 !important; }
-  #tangan .card.pilih { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 18px)) scale(1.05); box-shadow: 0 0 0 2.5px var(--amber-bright), 0 8px 16px rgba(0,0,0,0.55); z-index: 28 !important; }
+  @media (hover: hover) and (pointer: fine) {
+    #tangan .card:hover { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 10px)) scale(1.03); z-index: 25 !important; }
+  }
+  #tangan .card.pilih,
+  #tangan .card.pilih:hover { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--arc, 0px) - 18px)) scale(1.05); box-shadow: 0 0 0 2.5px var(--amber-bright), 0 8px 16px rgba(0,0,0,0.55); z-index: 28 !important; }
   #tangan .card[draggable="true"] { touch-action: none; }
-  #tangan .card.dragging, #tangan .card.dragging:hover { opacity: .32; transform: rotate(0deg) translateY(-6px) scale(.94); }
+  #tangan .card.dragging,
+  #tangan .card.dragging:hover {
+    opacity: .88;
+    transform: rotate(0deg) translateY(-14px) scale(1.04);
+    box-shadow: 0 0 0 2px var(--amber-bright), 0 10px 20px rgba(0,0,0,0.55);
+    z-index: 35 !important;
+  }
   #tangan .card.drop-before::after,
   #tangan .card.drop-after::after {
     content: ''; position: absolute; top: -4px; bottom: -4px; width: 4px;
@@ -747,17 +760,19 @@
 
   #bannerRonde {
     position: fixed; top: 14%; left: 50%; transform: translate(-50%, -50%) scale(.96);
-    background: var(--surface); border: 1.5px solid var(--amber-bright); color: var(--text);
+    background: rgba(17, 24, 18, 0.96); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid var(--amber-bright); color: #f8fafc;
     padding: 10px 20px; border-radius: 10px; font-size: clamp(.86rem, 1.9vh, 1rem); font-weight: 700;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.65);
-    z-index: 110; opacity: 0; pointer-events: none; transition: all .2s ease-out; text-align: center; max-width: 90vw;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.75), 0 0 0 1px rgba(245,158,11,0.2);
+    z-index: 110; opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s cubic-bezier(0.22, 1, 0.36, 1); text-align: center; max-width: 90vw;
   }
   #bannerRonde.tampil { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
   #pesan {
     position: fixed; left: 50%; top: 56px; transform: translateX(-50%);
-    background: var(--danger); color: #fff; padding: 8px 16px; border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    background: rgba(165, 28, 36, 0.96); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: #fff; padding: 8px 16px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.24); box-shadow: 0 10px 26px rgba(0,0,0,0.55);
     display: none; z-index: 160; max-width: 92vw; font-size: .82rem; font-weight: 600;
     text-align: center; pointer-events: none;
   }
@@ -2501,7 +2516,7 @@ function art(c) {
 }
 const face = (c, x = '', ex = '') => `<div role="button" tabindex="0" class="card ${c.hidden ? 'tertutup-overflow ' : ''}${x}" data-id="${c.id}" ${ex}>${art(c)}</div>`;
 const kirim = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-function pesan(t, isInfo = false) { const el = $('pesan'); el.textContent = t; el.style.background = isInfo ? 'rgba(14,26,20,.96)' : 'var(--rubi)'; el.style.borderColor = isInfo ? 'var(--emas)' : 'rgba(255,255,255,.25)'; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 2800); }
+function pesan(t, isInfo = false) { const el = $('pesan'); el.textContent = t; el.style.background = isInfo ? 'rgba(14, 26, 20, 0.96)' : 'rgba(165, 28, 36, 0.96)'; el.style.borderColor = isInfo ? 'var(--emas)' : 'rgba(255,255,255,.28)'; el.style.display = 'block'; clearTimeout(toast); toast = setTimeout(() => { el.style.display = 'none'; }, 2800); }
 
 // ---------- Mesin Animasi Kartu 3D Smooth (60fps) ----------
 const SYM_TO_SUIT = { '♠':'S', '♥':'H', '♦':'D', '♣':'C' };
@@ -2561,12 +2576,12 @@ function terbangKartu(cardObj, fromPt, toPt, opts = {}) {
   el.appendChild(inner);
   $('terbangLayer').appendChild(el);
 
-  const dur = opts.duration || 560;
+  const dur = opts.duration || 460;
   const rot0 = opts.rot0 || 0;
   const rot1 = opts.rot1 || 0;
   const s0 = opts.scale0 || 1;
   const s1 = opts.scale1 || 1;
-  const arc = opts.arc != null ? opts.arc : 36;
+  const arc = opts.arc != null ? opts.arc : 28;
   const t0 = performance.now();
 
   function step(now) {
@@ -2579,7 +2594,7 @@ function terbangKartu(cardObj, fromPt, toPt, opts = {}) {
     const liftY = Math.sin(raw * Math.PI) * arc;
     const y = baseY - liftY;
     const rot = rot0 + (rot1 - rot0) * posE;
-    const sc = (s0 + (s1 - s0) * posE) * (1 + Math.sin(raw * Math.PI) * 0.14);
+    const sc = (s0 + (s1 - s0) * posE) * (1 + Math.sin(raw * Math.PI) * 0.08);
 
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
     if (flipCard) inner.style.transform = `rotateY(${(flipE * 180).toFixed(1)}deg)`;
@@ -5178,6 +5193,9 @@ $('felt').addEventListener('drop', (e) => {
   }
 });
 
+const EMPTY_DRAG_IMG = new Image();
+EMPTY_DRAG_IMG.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 $('tangan').addEventListener('dragstart', (e) => {
   if (S.step === 'overflow') return;
   const b = e.target.closest('.card'); if (!b) return;
@@ -5186,6 +5204,7 @@ $('tangan').addEventListener('dragstart', (e) => {
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', dragId); } catch {}
+    try { e.dataTransfer.setDragImage(EMPTY_DRAG_IMG, 0, 0); } catch {}
   }
   const activeId = dragId;
   requestAnimationFrame(() => {
@@ -5281,7 +5300,6 @@ $('tangan').addEventListener('touchmove', (e) => {
 
   const cardObj = S.hand.find(c => c.id === dragId);
   if (!cardObj) { resetAllDragState(); return; }
-  showDragGhost(cardObj, t.clientX, t.clientY);
 
   const tanganRect = $('tangan').getBoundingClientRect();
   const canAct = S.phase === 'play' && S.turn === S.me && S.step === 'act';
@@ -5327,11 +5345,13 @@ $('tangan').addEventListener('touchend', () => {
   hideDragGhost();
 
   if (isTouchDragging && target) {
-    const ghostPt = { x: target.x - 24, y: target.y - 40 };
+    const activeEl = document.querySelector(`#tangan .card[data-id="${draggedId}"]`);
+    const { cw, ch } = getCardMetrics();
+    const srcPt = activeEl ? pusatRect(activeEl, cw, ch) : { x: target.x - cw / 2, y: target.y - ch / 2 };
     dragId = null; dropPlan = null; isTouchDragging = false;
     render();
-    if (target.type === 'discard') buangKartuById(draggedId, ghostPt);
-    else if (target.type === 'extend') sambungKartuById(draggedId, target.owner, target.meld, ghostPt);
+    if (target.type === 'discard') buangKartuById(draggedId, srcPt);
+    else if (target.type === 'extend') sambungKartuById(draggedId, target.owner, target.meld, srcPt);
     return;
   }
 
