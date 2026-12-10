@@ -1063,11 +1063,42 @@ function handleMessage(ws, raw) {
   if (m.t === 'join') {
     if (ws._room) detachSocketFromRoom(ws);
 
-    const cleanRoom = String(m.room || 'MEJA1')
+    const mode = m.mode === 'join' ? 'join' : 'create';
+    const cleanRoom = String(m.room || '')
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '')
-      .slice(0, 8) || 'MEJA1';
-    const roomCode = m.bots ? 'SOLO_' + crypto.randomBytes(3).toString('hex').toUpperCase() : cleanRoom;
+      .slice(0, 8);
+
+    let roomCode = '';
+    if (m.bots) {
+      roomCode = 'SOLO_' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    } else if (mode === 'join') {
+      if (!cleanRoom) {
+        ws.send(JSON.stringify({ t: 'err', msg: 'Masukkan kode room terlebih dahulu.' }));
+        return;
+      }
+      if (!rooms.has(cleanRoom)) {
+        ws.send(JSON.stringify({ t: 'err', msg: `Room "${cleanRoom}" tidak ditemukan. Periksa kembali kode room.` }));
+        return;
+      }
+      roomCode = cleanRoom;
+    } else {
+      if (cleanRoom) {
+        if (rooms.has(cleanRoom)) {
+          ws.send(JSON.stringify({ t: 'err', msg: `Kode room "${cleanRoom}" sudah dipakai. Klik JOIN untuk masuk atau kosongkan untuk buat kode baru.` }));
+          return;
+        }
+        roomCode = cleanRoom;
+      } else {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        do {
+          let gen = '';
+          for (let i = 0; i < 6; i++) gen += chars[Math.floor(Math.random() * chars.length)];
+          roomCode = gen;
+        } while (rooms.has(roomCode));
+      }
+    }
+
     const isNewRoom = !rooms.has(roomCode);
     const room = isNewRoom ? createRoom(roomCode, m.targetScore, m.turnSec) : rooms.get(roomCode);
 
