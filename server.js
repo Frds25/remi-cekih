@@ -1688,7 +1688,7 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(apkPath).pipe(res);
     } else {
       res.writeHead(302, {
-        'Location': 'https://github.com/Frds25/remi-cekih-main/releases/latest/download/RemiCekih.apk',
+        'Location': 'https://github.com/Frds25/remi-cekih/releases/latest/download/RemiCekih.apk',
         'Cache-Control': 'no-cache'
       });
       res.end();
