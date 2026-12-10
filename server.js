@@ -10,6 +10,7 @@ process.on('uncaughtException', (err) => { console.error('Uncaught exception:', 
 process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:', err); });
 const TURN_MS = 30000;
 const rooms = new Map();
+const SERVER_BOOT_ID = crypto.randomBytes(6).toString('hex');
 let _shuttingDown = false;
 let _rtcEpochSeq = 1;
 const nextRtcEpoch = () => ++_rtcEpochSeq;
@@ -2028,7 +2029,7 @@ wss.on('connection', (ws) => {
   ws._clientId = crypto.randomBytes(4).toString('hex');
   ws._presence = { id: ws._clientId, name: '', device: 'Perangkat' };
   try {
-    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, rtcConfig: getRtcConfig(), list: getOnlineUsersList(), rooms: getPublicRoomsList() }));
+    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, bootId: SERVER_BOOT_ID, rtcConfig: getRtcConfig(), list: getOnlineUsersList(), rooms: getPublicRoomsList() }));
   } catch {}
   ws.missedPings = 0;
   ws.on('pong', () => { ws.missedPings = 0; });
