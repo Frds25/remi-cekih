@@ -2,7 +2,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#11151a">
+<meta name="theme-color" content="#0e150f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Remi Cekih">
@@ -10,27 +10,37 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <title>Remi Cekih</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #11151a;
-    --surface: #1a2027;
-    --surface-2: #222933;
-    --border: #2e3744;
-    --border-strong: #3f4b5c;
-    --felt-1: #1b4d3b;
-    --felt-2: #153e2f;
-    --felt-edge: #242b33;
+    --bg: #0e150f;
+    --surface: #1b211a;
+    --surface-low: #171d16;
+    --surface-lowest: #09100a;
+    --surface-2: #252c24;
+    --surface-bright: #30372f;
+    --border: #3e4a3d;
+    --border-strong: #536252;
+    --felt-1: #1d523d;
+    --felt-2: #133527;
+    --felt-3: #0e291e;
+    --felt-edge: #1e241f;
     --card-bg: #fcfaf5;
-    --ink: #181c20;
-    --text: #eef1f4;
-    --muted: #98a2b3;
-    --accent: #16a34a;
-    --accent-bright: #22c55e;
+    --ink: #14171a;
+    --text: #dde5d9;
+    --muted: #bdcaba;
+    --accent: #1ca64d;
+    --accent-bright: #62df7d;
+    --on-primary: #003914;
+    --secondary-container: #23502c;
     --amber: #d97706;
     --amber-bright: #f59e0b;
     --danger: #dc2626;
-    --danger-soft: #ef4444;
-    --cyan: #0ea5e9;
+    --danger-container: #93000a;
+    --danger-soft: #ffb4ab;
+    --cyan: #38bdf8;
     --purple: #8b5cf6;
     --cw: clamp(32px, min(5.6vw, 7.6vh), 68px);
     --hcw: var(--cw);
@@ -109,19 +119,20 @@
   }
   #log {
     flex: 1 1 auto; min-width: 0; text-align: center;
-    font-size: clamp(.74rem, 1.5vh, .85rem); font-weight: 500; line-height: 1.3;
+    font-size: clamp(.74rem, 1.5vh, .84rem); font-weight: 500; line-height: 1.3;
     padding: 5px 12px; border-radius: 8px;
-    background: var(--bg);
+    background: var(--surface-lowest);
     border: 1px solid var(--border);
     color: var(--text);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .kanan-atas { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
   #waktu {
-    min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700;
+    min-width: 58px; text-align: center; font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums; font-weight: 700;
     font-size: clamp(.72rem, 1.45vh, .82rem); padding: 4px 10px; border-radius: 8px;
-    background: rgba(22, 163, 74, 0.14); border: 1px solid rgba(34, 197, 94, 0.35);
-    color: #4ade80; white-space: nowrap;
+    background: var(--secondary-container); border: 1px solid var(--accent-bright);
+    color: var(--accent-bright); white-space: nowrap;
   }
   #waktu:empty { display: none; }
   #waktu.kritis { background: rgba(220, 38, 38, 0.2); border-color: var(--danger-soft); color: #fca5a5; }
@@ -180,13 +191,13 @@
     display: grid;
     gap: clamp(5px, 0.7vh, 8px) clamp(6px, 0.9vw, 10px);
     padding: clamp(8px, 1.3vh, 14px) clamp(10px, 1.5vw, 18px);
-    border: clamp(4px, min(0.8vw, 1vh), 8px) solid var(--felt-edge);
-    border-radius: clamp(16px, min(3vw, 4vh), 28px);
-    grid-template-columns: minmax(98px, 0.75fr) minmax(0, 3.1fr) minmax(98px, 0.75fr);
+    border: clamp(5px, min(0.9vw, 1.1vh), 10px) solid var(--felt-edge);
+    border-radius: clamp(18px, min(3.4vw, 4.5vh), 40px);
+    grid-template-columns: minmax(104px, 0.76fr) minmax(0, 3.1fr) minmax(104px, 0.76fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas: ". atas ." "kiri pusat kanan" "saya saya saya";
-    background: radial-gradient(ellipse at 50% 45%, var(--felt-1) 0%, var(--felt-2) 100%);
-    box-shadow: inset 0 0 48px rgba(0,0,0,0.45), 0 10px 30px rgba(0,0,0,0.45);
+    background: radial-gradient(ellipse at 50% 42%, var(--felt-1) 0%, var(--felt-2) 68%, var(--felt-3) 100%);
+    box-shadow: inset 0 0 56px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(98, 223, 125, 0.22), 0 18px 40px rgba(0,0,0,0.58);
   }
 
   #seat1 { grid-area: kiri; align-self: center; }
@@ -200,18 +211,18 @@
     position: relative; z-index: 2; min-width: 0; min-height: 0;
     display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.4vh, 4px); text-align: center;
     padding: clamp(5px, 0.7vh, 8px) clamp(6px, 0.8vw, 10px);
-    border-radius: 10px;
-    background: rgba(17, 21, 26, 0.88); contain: layout style;
-    border: 1px solid rgba(255,255,255,0.1);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.28);
-    transition: border-color .2s ease, background .2s ease;
+    border-radius: 12px;
+    background: rgba(27, 33, 26, 0.92); contain: layout style;
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.34);
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
   }
   .seat-ident { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; overflow: hidden; }
   #seat2 .seat-ident { flex-direction: row; gap: 6px; }
   .seat.giliran, #saya.giliran {
     border-color: var(--accent-bright);
-    background: rgba(17, 24, 22, 0.94);
-    box-shadow: 0 0 0 1px var(--accent-bright), 0 6px 16px rgba(0,0,0,0.4);
+    background: rgba(23, 29, 22, 0.96);
+    box-shadow: 0 0 0 1px var(--accent-bright), 0 0 20px rgba(98, 223, 125, 0.16);
   }
   #saya .giliran-tag { position: static; margin-left: 2px; flex: none; }
   .giliran-tag {
@@ -256,9 +267,9 @@
     transform: scale(1.06);
   }
   .skor-pts {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
     font-size: clamp(.68rem, 1.4vh, .8rem); font-weight: 700;
-    color: #54E98A; letter-spacing: .3px; line-height: 1.15; white-space: nowrap;
+    color: var(--accent-bright); letter-spacing: .2px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums;
   }
   .skor-pts.neg { color: #fca5a5; }
   .cards-pill {
@@ -428,13 +439,51 @@
   .kecil { font-size: clamp(.66rem, 1.28vh, .76rem); color: var(--muted); }
 
   /* Waiting Room Placard (Redesigned) */
+  .lobby-placard-wrap {
+    width: min(920px, 100%); max-width: 100%; margin: 0 auto; flex-shrink: 0;
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+    gap: 12px; align-items: stretch;
+  }
+  .lobby-placard-wrap.single-col {
+    width: min(560px, 100%); grid-template-columns: 1fr;
+  }
+  @media (max-width: 860px) {
+    .lobby-placard-wrap { grid-template-columns: 1fr; width: min(560px, 100%); }
+  }
+  .lobby-online-panel {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: clamp(10px, 1.6vh, 16px); border-radius: 14px;
+    background: rgba(27, 33, 26, 0.96); backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 44px rgba(0,0,0,0.58);
+    text-align: left; min-width: 0;
+  }
+  .lobby-online-panel .online-list { max-height: 250px; }
+  .ach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .ach-grid { grid-template-columns: 1fr; } }
+  .ach-card {
+    display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px;
+    background: var(--surface-low); border: 1px solid var(--border); opacity: .6;
+  }
+  .ach-card.unlocked { border-color: rgba(98, 223, 125, 0.45); background: rgba(98, 223, 125, 0.08); opacity: 1; }
+  .ach-ico {
+    width: 32px; height: 32px; border-radius: 7px; flex: none; display: grid; place-items: center;
+    background: var(--surface-2); font-size: .95rem;
+  }
+  .ach-card.unlocked .ach-ico { background: rgba(98, 223, 125, 0.16); color: var(--accent-bright); }
+  .ach-title { font-size: .78rem; font-weight: 700; color: var(--text); }
+  .ach-desc { font-size: .68rem; color: var(--muted); }
+  .hist-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 8px; background: var(--surface-low); border: 1px solid var(--border);
+  }
   .lobby-placard {
     display: flex; flex-direction: column; align-items: stretch; gap: 9px; flex-shrink: 0;
     padding: clamp(10px, 1.6vh, 16px) clamp(12px, 2vw, 20px); border-radius: 14px;
-    background: rgba(22, 27, 34, 0.94); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.14);
-    box-shadow: 0 16px 40px rgba(0,0,0,0.52);
-    width: min(560px, 100%); max-width: 100%; margin: auto; text-align: left;
+    background: rgba(27, 33, 26, 0.96); backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 44px rgba(0,0,0,0.58);
+    width: 100%; max-width: 100%; margin: 0; text-align: left;
   }
   .placard-top {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -442,10 +491,10 @@
   }
   .placard-code-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .kode {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800;
-    font-size: clamp(1.1rem, 2.4vh, 1.4rem); letter-spacing: 2.5px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 700;
+    font-size: clamp(1.05rem, 2.3vh, 1.35rem); letter-spacing: 2.5px;
     padding: 4px 12px; border-radius: 8px;
-    background: var(--bg); border: 1px dashed var(--accent-bright); color: var(--accent-bright);
+    background: var(--surface-lowest); border: 1px solid rgba(98, 223, 125, 0.5); color: var(--accent-bright);
   }
   .master-badge {
     display: inline-flex; align-items: center; gap: 5px;
@@ -506,8 +555,8 @@
     display: flex; flex-direction: column; align-items: center;
     gap: clamp(2px, 0.45vh, 4px);
     padding: clamp(5px, 0.7vh, 8px) clamp(8px, 1.1vw, 12px);
-    border-radius: 10px;
-    background: rgba(17, 21, 26, 0.65); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    background: rgba(27, 33, 26, 0.88); border: 1px solid var(--border);
   }
   .saya-top-bar { display: flex; align-items: center; justify-content: center; gap: 8px 12px; flex-wrap: wrap; width: 100%; min-width: 0; }
   .saya-kepala { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; flex: 1 1 auto; min-width: 0; max-width: 100%; }
@@ -610,12 +659,12 @@
   }
   .btn:hover:not(:disabled) { background: var(--border); border-color: var(--muted); }
   .btn:active:not(:disabled) { transform: scale(.97); }
-  .btn.utama { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  .btn.utama:hover:not(:disabled) { background: #15803d; border-color: #15803d; }
-  .btn.emas { background: var(--amber); border-color: var(--amber); color: #fff; font-weight: 600; }
+  .btn.utama { background: var(--accent-bright); border-color: var(--accent-bright); color: var(--on-primary); font-weight: 700; }
+  .btn.utama:hover:not(:disabled) { background: #a1d3a4; border-color: #a1d3a4; }
+  .btn.emas { background: var(--amber); border-color: var(--amber); color: #fff; font-weight: 700; }
   .btn.emas:hover:not(:disabled) { background: #b45309; border-color: #b45309; }
-  .btn.cekih { background: rgba(220, 38, 38, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
-  .btn.cekih:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn.cekih { background: var(--danger-container); border-color: rgba(255, 180, 171, 0.45); color: #ffdad6; }
+  .btn.cekih:not(:disabled) { background: var(--danger); border-color: var(--danger-soft); color: #fff; font-weight: 700; }
   .btn.cekih:not(:disabled):hover { background: #b91c1c; }
   .btn.util { padding: clamp(5px, 0.7vh, 7px) clamp(8px, 1vw, 11px); font-size: clamp(.68rem, 1.35vh, .78rem); color: var(--muted); }
   .btn.util:hover:not(:disabled) { color: var(--text); }
@@ -717,36 +766,51 @@
     width: 100%; max-width: 1380px; margin: 0 auto;
     padding: 16px clamp(16px, 2.5vw, 32px) 22px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 16px;
     align-items: stretch;
   }
+  .lobby-online-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(98, 223, 125, 0.14); border: 1px solid rgba(98, 223, 125, 0.38);
+    color: var(--accent-bright); font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: .72rem; font-weight: 700; white-space: nowrap;
+  }
+  .lobby-online-pill i {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent-bright); display: inline-block;
+  }
   .panel {
     background: var(--surface);
-    color: var(--text); border-radius: 12px; padding: 22px;
+    color: var(--text); border-radius: 12px; padding: 20px 22px;
     width: 100%;
-    display: flex; flex-direction: column; gap: 14px;
+    display: flex; flex-direction: column; gap: 12px;
     border: 1px solid var(--border);
     box-shadow: 0 8px 24px rgba(0,0,0,0.3);
   }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .panel h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+  .panel-head {
+    margin: -20px -22px 2px; padding: 14px 22px; border-radius: 11px 11px 0 0;
+    background: linear-gradient(135deg, var(--felt-2) 0%, var(--felt-1) 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .panel h2 { margin: 0; font-size: 1.18rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
   .lobby-badge {
-    font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 6px;
-    background: rgba(22, 163, 74, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #4ade80;
+    font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: rgba(9, 16, 10, 0.55); border: 1px solid var(--border); color: var(--accent-bright);
   }
   .panel p { margin: 0; font-size: .84rem; line-height: 1.45; color: var(--muted); }
   .panel label { font-size: .78rem; font-weight: 600; color: var(--text); display: flex; flex-direction: column; gap: 6px; }
   .panel input {
     font: inherit; padding: 10px 12px; border-radius: 8px;
-    border: 1px solid var(--border-strong); background: var(--bg);
+    border: 1px solid var(--border); background: var(--surface-lowest);
     color: var(--text); transition: border-color .15s ease;
   }
   .panel input:focus { border-color: var(--accent-bright); outline: none; }
 
   .lobby-tabs {
     display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
-    border-radius: 9px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 9px; background: var(--surface-lowest); border: 1px solid var(--border);
   }
   .lobby-tab {
     padding: 8px 10px; border-radius: 6px; border: none;
@@ -758,13 +822,29 @@
   .lobby-mode-box { display: flex; flex-direction: column; gap: 12px; }
   .online-row { display: flex; gap: 8px; align-items: flex-end; }
   .online-row label { flex: 1; min-width: 0; }
-  .online-row input { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; letter-spacing: 2px; font-weight: 700; width: 100%; }
+  .online-row input { text-transform: uppercase; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .98rem; letter-spacing: 2px; font-weight: 700; width: 100%; color: var(--accent-bright); }
   .panel .btn { padding: 11px 16px; border-radius: 8px; font-size: .86rem; }
 
   .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-  .lobby-col-left #gabung { flex: 1 1 auto; justify-content: space-between; }
+  .lobby-col-left #gabung { flex: 1 1 auto; justify-content: flex-start; }
+  .lobby-col-right #lobbyCommunityCard { flex: 1 1 auto; min-height: 260px; }
   .lobby-col-right #lobbyRulesCard { margin-top: auto; }
-  #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 175px; overflow-y: auto; scrollbar-width: thin; }
+  .side-tabs {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  }
+  .side-tab {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-size: .8rem; font-weight: 600;
+    transition: background .14s, color .14s, border-color .14s;
+  }
+  .side-tab:hover { color: var(--text); }
+  .side-tab.aktif {
+    background: var(--surface-2); color: var(--text); border-color: var(--border);
+  }
+  .side-pane { display: none; flex-direction: column; gap: 8px; flex: 1 1 auto; }
+  .side-pane.aktif { display: flex; }
+  #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 270px; overflow-y: auto; scrollbar-width: thin; }
   .side-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
     padding: 14px 18px; display: flex; flex-direction: column; gap: 10px;
@@ -776,16 +856,16 @@
   .rules-quick { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: .8rem; line-height: 1.45; color: var(--muted); }
   .rules-quick b { color: var(--text); font-weight: 600; }
 
+  @media (max-width: 780px) { .panel-head { margin: -16px -16px 2px; padding: 12px 16px; } }
+
   @media (max-width: 780px) {
     .lobby-nav { padding: 10px 14px; }
     .lobby-main { grid-template-columns: 1fr; padding: 12px 14px 24px; gap: 12px; }
     .lobby-col-left, .lobby-col-right, .lobby-side { display: contents; }
     #lobbyProfileCard { order: 1; }
     #gabung { order: 2; }
-    #lobbyRoomsCard { order: 3; }
-    #lobbyOnlineCard { order: 4; }
-    #lobbyTopCard { order: 5; }
-    #lobbyRulesCard { order: 6; }
+    #lobbyCommunityCard { order: 3; }
+    #lobbyRulesCard { order: 4; }
     .panel { padding: 16px; gap: 12px; }
     .side-card { padding: 14px 15px; gap: 10px; }
   }
@@ -886,13 +966,17 @@
     /* Lobby mobile portrait */
     .lobby-nav {
       padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-      gap: 6px;
+      gap: 6px; flex-wrap: wrap;
     }
     .lobby-brand-text span { display: none; }
     .lobby-brand-text b { font-size: .92rem; }
     .lobby-logo { width: 28px; height: 28px; font-size: .88rem; }
     .lobby-nav-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .lobby-online-pill { padding: 4px 8px; font-size: .66rem; }
     .lobby-top-btn { padding: 5px 8px; font-size: .7rem; }
+    .side-tabs { gap: 4px; padding-bottom: 8px; }
+    .side-tab { padding: 5px 8px; font-size: .73rem; }
+    #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 220px; }
     .lobby-main { padding: 10px 10px max(22px, env(safe-area-inset-bottom)); gap: 10px; }
     .settings-row { grid-template-columns: 1fr 1fr; gap: 8px; }
     .lobby-placard { padding: 10px 10px; gap: 6px; }
@@ -1052,11 +1136,18 @@
       align-items: start;
     }
     .lobby-col-left, .lobby-col-right, .lobby-side { display: flex; flex-direction: column; gap: 10px; }
-    #lobbyProfileCard, #gabung, #lobbyRoomsCard, #lobbyOnlineCard, #lobbyTopCard, #lobbyRulesCard { order: 0; }
+    #lobbyProfileCard, #gabung, #lobbyCommunityCard, #lobbyRulesCard { order: 0; }
     .panel { padding: 13px 14px; gap: 10px; }
     .side-card { padding: 12px 14px; gap: 8px; }
     #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 155px; }
-    .lobby-placard { padding: 8px 12px; gap: 5px; margin: auto; }
+    .lobby-placard-wrap { margin: 0 auto; }
+    .lobby-placard { padding: 8px 12px; gap: 5px; margin: 0; }
+    .lobby-online-panel { padding: 8px 10px; }
+    .lobby-online-panel .online-list { max-height: 150px; }
+    #felt.dalam-lobby #pusat {
+      flex-direction: column; align-items: center; justify-content: flex-start;
+      overflow-y: auto; overflow-x: hidden;
+    }
     #pusat {
       flex-direction: row; align-items: stretch; justify-content: center;
       gap: 6px; overflow-y: auto; overflow-x: hidden;
@@ -1101,6 +1192,11 @@
     #aksi::-webkit-scrollbar { display: none; }
     .btn { width: auto; padding: 4px 9px; font-size: .72rem; min-height: 27px; border-radius: 6px; flex: 0 0 auto; }
     .btn.util { padding: 3px 7px; font-size: .68rem; min-height: 25px; }
+  }
+
+  @media (min-width: 620px) and (max-height: 520px) and (orientation: landscape), (min-width: 620px) and (max-height: 460px) {
+    .lobby-placard-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr); width: 100%; }
+    .lobby-placard-wrap.single-col { grid-template-columns: 1fr; width: min(560px, 100%); }
   }
 
   /* Splash Screen (Web Open & Room Entry) */
@@ -1431,6 +1527,7 @@
 </div>
 
 <div id="topModal" class="modal-backdrop" style="z-index:156" role="dialog" aria-modal="true" aria-label="Top Pemain Non-Bot"></div>
+<div id="profileModal" class="modal-backdrop" style="z-index:158" role="dialog" aria-modal="true" aria-label="Profil & Pencapaian"></div>
 <div id="inviteModal" class="modal-backdrop" style="z-index:160" role="dialog" aria-modal="true" aria-label="Undangan Meja"></div>
 
 <div id="masuk">
@@ -1439,27 +1536,25 @@
       <div class="lobby-logo">♠</div>
       <div class="lobby-brand-text">
         <b>Remi Cekih</b>
-        <span>Permainan Kartu 4 Pemain</span>
+        <span>Meja 4 Pemain</span>
       </div>
     </div>
     <div class="lobby-nav-actions">
-      <button type="button" class="lobby-top-btn" id="bInstallApp" style="display:none;border-color:var(--accent);color:#4ade80">Install App</button>
+      <span class="lobby-online-pill" id="lobbyOnlinePill"><i></i><span id="onlineCountNav">0 Online</span></span>
+      <button type="button" class="lobby-top-btn" id="bInstallApp" style="display:none;border-color:var(--accent);color:var(--accent-bright)">Install App</button>
+      <button type="button" class="lobby-top-btn" id="bProfilLobby">Profil</button>
       <button type="button" class="lobby-top-btn" id="bTopLobby">Top Pemain</button>
-      <button type="button" class="lobby-top-btn" id="bAturanLobby">Panduan Aturan</button>
+      <button type="button" class="lobby-top-btn" id="bAturanLobby">Aturan</button>
     </div>
   </nav>
 
   <main class="lobby-main">
     <div class="lobby-col-left">
       <div class="side-card" id="lobbyProfileCard">
-        <div class="side-card-head">
-          <h3>Profil &amp; Statistik</h3>
-          <span class="side-card-sub">Atur nama &amp; foto</span>
-        </div>
-        <div class="profile-head">
+        <div class="profile-head" style="margin-bottom:0">
           <button type="button" class="profile-avatar-btn" id="bGantiAvatar" title="Klik untuk ganti foto profil">
             <span id="profileAvatarInner">?</span>
-            <span class="profile-avatar-edit">Foto</span>
+            <span class="profile-avatar-edit">Edit</span>
           </button>
           <div class="profile-meta">
             <input id="nama" class="profile-name-input" maxlength="12" placeholder="Ketik namamu..." autocomplete="off">
@@ -1468,92 +1563,92 @@
               <button type="button" class="btn-mini" id="bHapusAvatar" style="display:none;padding:1px 6px;font-size:.6rem">Hapus Foto</button>
             </div>
           </div>
+          <button type="button" class="btn-mini" id="bBukaProfil" title="Lihat statistik lengkap &amp; pencapaian">Detail</button>
         </div>
-        <div id="lobbyProfileBox"></div>
+        <div id="lobbyProfileBox" style="display:none"></div>
         <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
       </div>
 
       <form class="panel" id="gabung">
-      <div class="panel-head">
-        <h2>Masuk ke Meja</h2>
-        <span class="lobby-badge">4 Pemain • Online / Bot</span>
-      </div>
-      <p>Pilih mode bermain, atur target skor, lalu masuk ke meja bersama teman atau lawan 3 Bot.</p>
-
-      <div class="lobby-tabs" role="tablist">
-        <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">Main Online</button>
-        <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">Solo vs 3 Bot</button>
-      </div>
-
-      <div id="paneOnline" class="lobby-mode-box">
-        <div class="online-row">
-          <label>Kode Meja
-            <input id="kode" maxlength="8" value="MEJA1" autocomplete="off">
-          </label>
-          <button type="button" class="btn" id="bAcakKode" title="Buat kode meja acak">Acak</button>
+        <div class="panel-head">
+          <div>
+            <h2>Masuk Meja</h2>
+            <div class="kecil">Buat meja baru atau gabung kode</div>
+          </div>
+          <span class="lobby-badge">4 Kursi</span>
         </div>
-        <button type="submit" class="btn utama" style="width:100%">Masuk / Buat Meja</button>
-      </div>
 
-      <div id="paneSolo" class="lobby-mode-box" style="display:none">
-        <p>Langsung mulai permainan 4 kursi melawan 3 Bot tanpa menunggu pemain lain.</p>
-        <button type="button" class="btn utama" id="bBot" style="width:100%">Mulai Solo vs 3 Bot</button>
-      </div>
+        <div class="lobby-tabs" role="tablist">
+          <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">Main Online</button>
+          <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">Solo vs 3 Bot</button>
+        </div>
 
-      <div class="settings-row">
-        <label>Target Menang
-          <select id="setTarget">
-            <option value="350">350 Poin (Cepat)</option>
-            <option value="400" selected>400 Poin (Standar)</option>
-            <option value="450">450 Poin (Panjang)</option>
-          </select>
-        </label>
-        <label>Timer Giliran
-          <select id="setTimer">
-            <option value="15">15 Detik (Kilat)</option>
-            <option value="30" selected>30 Detik (Normal)</option>
-            <option value="45">45 Detik (Santai)</option>
-          </select>
-        </label>
-      </div>
+        <div id="paneOnline" class="lobby-mode-box">
+          <div class="online-row">
+            <label>Kode Meja
+              <input id="kode" maxlength="8" value="MEJA1" autocomplete="off">
+            </label>
+            <button type="button" class="btn" id="bAcakKode" title="Buat kode meja acak">Acak</button>
+          </div>
+        </div>
+
+        <div id="paneSolo" class="lobby-mode-box" style="display:none">
+          <p>Langsung mulai permainan 4 kursi melawan 3 Bot tanpa menunggu pemain lain.</p>
+        </div>
+
+        <div class="settings-row">
+          <label>Target Skor
+            <select id="setTarget">
+              <option value="350">350 Poin (Cepat)</option>
+              <option value="400" selected>400 Poin (Standar)</option>
+              <option value="450">450 Poin (Panjang)</option>
+            </select>
+          </label>
+          <label>Waktu Giliran
+            <select id="setTimer">
+              <option value="15">15 Detik (Kilat)</option>
+              <option value="30" selected>30 Detik (Normal)</option>
+              <option value="45">45 Detik (Santai)</option>
+            </select>
+          </label>
+        </div>
+
+        <button type="submit" id="bMasukMain" class="btn utama" style="width:100%">Masuk / Buat Meja</button>
+        <button type="button" id="bBot" class="btn utama" style="width:100%;display:none">Mulai Solo vs 3 Bot</button>
       </form>
     </div>
 
     <aside class="lobby-col-right lobby-side">
-      <div class="side-card" id="lobbyRoomsCard">
-        <div class="side-card-head">
-          <h3>Meja Aktif (Publik)</h3>
-          <span class="side-card-sub" id="roomCountBadge">0 meja</span>
+      <div class="side-card" id="lobbyCommunityCard">
+        <div class="side-tabs" role="tablist">
+          <button type="button" class="side-tab aktif" data-side-tab="rooms" role="tab" aria-selected="true">Meja Aktif (<span id="roomCountBadge">0</span>)</button>
+          <button type="button" class="side-tab" data-side-tab="online" role="tab" aria-selected="false">Pemain Online (<span id="onlineCountBadge">0</span>)</button>
+          <button type="button" class="side-tab" data-side-tab="top" role="tab" aria-selected="false">Top Pemain</button>
         </div>
-        <div id="lobbyRoomsBox">
-          <p class="kecil" style="padding:8px 0;text-align:center">Belum ada meja aktif.</p>
-        </div>
-      </div>
 
-      <div class="side-card" id="lobbyOnlineCard">
-        <div class="side-card-head">
-          <h3>Pemain Online</h3>
-          <span class="side-card-sub" id="onlineCountBadge">Memeriksa...</span>
+        <div id="sideRooms" class="side-pane aktif">
+          <div id="lobbyRoomsBox">
+            <p class="kecil" style="padding:10px 0;text-align:center">Belum ada meja aktif.</p>
+          </div>
         </div>
-        <div id="lobbyOnlineBox">
-          <p class="kecil" style="padding:8px 0;text-align:center">Menghubungkan ke server...</p>
-        </div>
-      </div>
 
-      <div class="side-card" id="lobbyTopCard">
-        <div class="side-card-head">
-          <h3>Top Pemain</h3>
-          <span class="side-card-sub">Kemenangan ronde (non-Bot)</span>
+        <div id="sideOnline" class="side-pane">
+          <div id="lobbyOnlineBox">
+            <p class="kecil" style="padding:10px 0;text-align:center">Menghubungkan ke server...</p>
+          </div>
         </div>
-        <div id="lobbyTopBox">
-          <p class="kecil" style="padding:10px 0;text-align:center">Memuat peringkat...</p>
+
+        <div id="sideTop" class="side-pane">
+          <div id="lobbyTopBox">
+            <p class="kecil" style="padding:10px 0;text-align:center">Memuat peringkat...</p>
+          </div>
         </div>
       </div>
 
       <div class="side-card" id="lobbyRulesCard">
         <div class="side-card-head">
-          <h3>Ringkasan Aturan</h3>
-          <span class="side-card-sub">Standar Meja</span>
+          <h3>Aturan Singkat</h3>
+          <span class="side-card-sub">4 Pemain</span>
         </div>
         <ul class="rules-quick">
           <li><b>Seri &amp; Tris:</b> Seri Angka (2–10), Seri Raja (J–Q–K–A), atau Tris/Four. Maksimal 1 Joker per kombinasi.</li>
@@ -3028,7 +3123,7 @@ function detectDeviceLabel() {
 }
 
 const PROFILE_KEY = 'remi_profile_v1';
-let localProfile = { avatar: '', roundsPlayed: 0, wins: 0, cekih: 0, ngetoom: 0, bestScore: 0 };
+let localProfile = { avatar: '', roundsPlayed: 0, wins: 0, cekih: 0, ngetoom: 0, bestScore: 0, history: [] };
 let lastStatsRecordedKey = '';
 
 function loadLocalProfile() {
@@ -3041,7 +3136,8 @@ function loadLocalProfile() {
         wins: Number(raw.wins) || 0,
         cekih: Number(raw.cekih) || 0,
         ngetoom: Number(raw.ngetoom) || 0,
-        bestScore: Number(raw.bestScore) || 0
+        bestScore: Number(raw.bestScore) || 0,
+        history: Array.isArray(raw.history) ? raw.history.slice(0, 8) : []
       };
     }
   } catch {}
@@ -3066,7 +3162,7 @@ function renderProfileCard() {
   const w = localProfile.wins || 0;
   const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
   const winSum = $('profileWinSummary');
-  if (winSum) winSum.innerHTML = `Menang: <b>${w}</b>/${rp} ronde`;
+  if (winSum) winSum.innerHTML = `<b>${w}</b> Menang (${wr}%) • ${rp} Ronde`;
   const bDel = $('bHapusAvatar');
   if (bDel) {
     bDel.style.display = localProfile.avatar ? '' : 'none';
@@ -3085,6 +3181,80 @@ function renderProfileCard() {
       <div class="stat-box"><div class="stat-val pos">${wr}%</div><div class="stat-lbl">Win Rate</div></div>
     </div>`;
 }
+
+function tutupProfilModal() {
+  const modal = $('profileModal');
+  if (!modal) return;
+  modal.classList.remove('buka');
+  modal.innerHTML = '';
+}
+function bukaProfilModal() {
+  const modal = $('profileModal');
+  if (!modal) return;
+  const namaVal = ($('nama')?.value || '').trim() || detectDeviceLabel().replace(/[()]/g, '').slice(0, 14);
+  const initial = [...namaVal][0] ? [...namaVal][0].toUpperCase() : '?';
+  const avHtml = localProfile.avatar ? `<img src="${localProfile.avatar}" alt="">` : esc(initial);
+  const rp = localProfile.roundsPlayed || 0;
+  const w = localProfile.wins || 0;
+  const wr = rp > 0 ? Math.round((w / rp) * 100) : 0;
+  const ck = localProfile.cekih || 0;
+  const best = localProfile.bestScore || 0;
+  const achs = [
+    { ico: '🎴', title: 'Pemula Meja', desc: 'Main minimal 1 ronde', ok: rp >= 1 },
+    { ico: '⚡', title: 'Cekih Kilat', desc: 'Menang lewat CEKIH!', ok: ck >= 1 },
+    { ico: '🔥', title: 'Tangan Dingin', desc: 'Raih 3+ kemenangan', ok: w >= 3 },
+    { ico: '🏆', title: 'Raja Skor', desc: 'Skor ronde/match ≥ 300', ok: best >= 300 }
+  ];
+  const hist = (localProfile.history || []).slice(0, 4);
+  const histHtml = hist.length
+    ? hist.map((h) => `<div class="hist-row">
+        <div style="min-width:0"><span class="room-code-pill">${esc(h.code)}</span> <b style="font-size:.78rem">${h.won ? (h.mode === 'cekih' ? 'Menang CEKIH!' : 'Menang Ronde') : 'Selesai Ronde'}</b></div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;font-weight:700;color:${h.delta >= 0 ? 'var(--accent-bright)' : 'var(--danger-soft)'}">${h.delta >= 0 ? '+' + h.delta : h.delta} pts</span>
+      </div>`).join('')
+    : '<p class="kecil" style="text-align:center;padding:8px 0">Belum ada riwayat permainan di perangkat ini.</p>';
+
+  modal.innerHTML = `<div class="modal-panel wide">
+    <div class="ambil-head">
+      <b>Profil &amp; Pencapaian</b>
+      <button type="button" class="pop-tutup" id="bTutupProfilModal" aria-label="Tutup">✕</button>
+    </div>
+    <div class="ingame-prof-head">
+      <div class="ingame-prof-av" style="background:var(--secondary-container);border-color:var(--accent-bright)">${avHtml}</div>
+      <div class="ingame-prof-meta">
+        <div class="ingame-prof-name">${esc(namaVal)}</div>
+        <div class="ingame-prof-badges">
+          <button type="button" class="btn-mini" id="bModalGantiFoto">Ganti Foto</button>
+          ${localProfile.avatar ? '<button type="button" class="btn-mini" id="bModalHapusFoto">Hapus Foto</button>' : ''}
+        </div>
+      </div>
+    </div>
+    <div class="profile-stats-grid">
+      <div class="stat-box"><div class="stat-val">${rp}</div><div class="stat-lbl">Total Ronde</div></div>
+      <div class="stat-box"><div class="stat-val pos">${w}</div><div class="stat-lbl">Menang (${wr}%)</div></div>
+      <div class="stat-box"><div class="stat-val">${ck}</div><div class="stat-lbl">Cekih</div></div>
+      <div class="stat-box"><div class="stat-val pos">${best >= 0 ? '+' + best : best}</div><div class="stat-lbl">Skor Terbaik</div></div>
+    </div>
+    <div class="ingame-prof-section">
+      <div class="ingame-prof-title">Pencapaian (${achs.filter(a => a.ok).length}/${achs.length})</div>
+      <div class="ach-grid">${achs.map(a => `<div class="ach-card ${a.ok ? 'unlocked' : ''}"><div class="ach-ico">${a.ico}</div><div><div class="ach-title">${a.title}</div><div class="ach-desc">${a.desc}</div></div></div>`).join('')}</div>
+    </div>
+    <div class="ingame-prof-section">
+      <div class="ingame-prof-title">Riwayat Main Terakhir</div>
+      <div style="display:flex;flex-direction:column;gap:6px">${histHtml}</div>
+    </div>
+  </div>`;
+  modal.classList.add('buka');
+  $('bTutupProfilModal').onclick = () => { bunyi('klik'); tutupProfilModal(); };
+  if ($('bModalGantiFoto')) $('bModalGantiFoto').onclick = () => $('avatarFileInput')?.click();
+  if ($('bModalHapusFoto')) $('bModalHapusFoto').onclick = () => {
+    localProfile.avatar = '';
+    saveLocalProfile();
+    renderProfileCard();
+    syncProfileToServer();
+    bukaProfilModal();
+  };
+}
+if ($('profileModal')) $('profileModal').addEventListener('click', (e) => { if (e.target === $('profileModal')) tutupProfilModal(); });
 
 function syncProfileToServer() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -3199,7 +3369,7 @@ function takeoverBotRoom(code, cancel = false) {
 function renderPublicRooms() {
   const box = $('lobbyRoomsBox');
   const badge = $('roomCountBadge');
-  if (badge) badge.textContent = `${publicRooms.length} meja`;
+  if (badge) badge.textContent = String(publicRooms.length);
   if (!box) return;
   if (!publicRooms.length) {
     box.innerHTML = '<p class="kecil" style="padding:8px 2px;text-align:center;color:var(--muted)">Belum ada meja publik aktif. Buat meja baru atau main vs Bot.</p>';
@@ -3229,7 +3399,8 @@ function renderOnlineLists() {
   const myName = ($('nama')?.value || '').trim();
   const myVisible = myName || detectDeviceLabel();
   const badge = $('onlineCountBadge');
-  if (badge) badge.textContent = `${onlineUsers.length} aktif • Kamu: ${myVisible}`;
+  if (badge) badge.textContent = String(onlineUsers.length);
+  if ($('onlineCountNav')) $('onlineCountNav').textContent = `${onlineUsers.length} Online`;
 
   const renderRows = (emptyMsg) => {
     if (!others.length) {
@@ -3620,6 +3791,16 @@ function sambungWS(onOpenFn) {
             if (mySum && typeof mySum.newScore === 'number' && mySum.newScore > (localProfile.bestScore || 0)) {
               localProfile.bestScore = mySum.newScore;
             }
+            if (!Array.isArray(localProfile.history)) localProfile.history = [];
+            localProfile.history.unshift({
+              code: S.code || 'SOLO',
+              won: sum.winnerIdx === S.me,
+              mode: sum.mode || 'biasa',
+              delta: mySum ? (mySum.delta || 0) : 0,
+              score: mySum ? (mySum.newScore || 0) : 0,
+              ts: Date.now()
+            });
+            localProfile.history = localProfile.history.slice(0, 8);
             saveLocalProfile();
             renderProfileCard();
           }
@@ -3831,16 +4012,40 @@ async function muatLobbyLeaderboard() {
 muatLobbyLeaderboard();
 
 $('tabOnline').onclick = () => {
-  $('tabOnline').classList.add('aktif'); $('tabSolo').classList.remove('aktif');
+  $('tabOnline').classList.add('aktif'); $('tabOnline').setAttribute('aria-selected', 'true');
+  $('tabSolo').classList.remove('aktif'); $('tabSolo').setAttribute('aria-selected', 'false');
   $('paneOnline').style.display = 'flex'; $('paneSolo').style.display = 'none';
+  if ($('bMasukMain')) $('bMasukMain').style.display = '';
+  if ($('bBot')) $('bBot').style.display = 'none';
   bunyi('klik');
 };
 $('tabSolo').onclick = () => {
-  $('tabSolo').classList.add('aktif'); $('tabOnline').classList.remove('aktif');
+  $('tabSolo').classList.add('aktif'); $('tabSolo').setAttribute('aria-selected', 'true');
+  $('tabOnline').classList.remove('aktif'); $('tabOnline').setAttribute('aria-selected', 'false');
   $('paneSolo').style.display = 'flex'; $('paneOnline').style.display = 'none';
+  if ($('bMasukMain')) $('bMasukMain').style.display = 'none';
+  if ($('bBot')) $('bBot').style.display = '';
   bunyi('klik');
 };
+document.querySelectorAll('.side-tab[data-side-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.sideTab;
+    document.querySelectorAll('.side-tab[data-side-tab]').forEach((b) => {
+      const act = b === btn;
+      b.classList.toggle('aktif', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+    const map = { rooms: 'sideRooms', online: 'sideOnline', top: 'sideTop' };
+    Object.entries(map).forEach(([k, id]) => {
+      const el = $(id);
+      if (el) el.classList.toggle('aktif', k === key);
+    });
+    bunyi('klik');
+  });
+});
 $('bTopLobby').onclick = () => { $('bantuanPopover').classList.remove('buka'); bunyi('klik'); bukaTopModal(); };
+if ($('bProfilLobby')) $('bProfilLobby').onclick = () => { bunyi('klik'); bukaProfilModal(); };
+if ($('bBukaProfil')) $('bBukaProfil').onclick = () => { bunyi('klik'); bukaProfilModal(); };
 $('bAcakKode').onclick = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = 'VIP';
@@ -4120,37 +4325,46 @@ function render() {
       </div>`;
     }).join('');
 
-    $('pusat').innerHTML = `<div class="lobby-placard">
-      <div class="placard-top">
-        <div class="placard-code-group">
-          <div class="kode">${esc(S.code || '-')}</div>
-          <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button>
-          <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link</button>
+    const showOnlinePanel = occupiedCount < 4;
+    $('pusat').innerHTML = `<div class="lobby-placard-wrap ${showOnlinePanel ? '' : 'single-col'}">
+      <div class="lobby-placard">
+        <div class="placard-top">
+          <div class="placard-code-group">
+            <div class="kode">${esc(S.code || '-')}</div>
+            <button type="button" class="btn-mini" id="bSalinKode">Salin Kode</button>
+            <button type="button" class="btn-mini emas" id="bSalinLink">Salin Link</button>
+          </div>
+          <div class="master-badge">👑 Host: ${esc(hostName)}</div>
         </div>
-        <div class="master-badge">👑 Room Master: ${esc(hostName)}</div>
-      </div>
 
-      <div class="lobby-seats-grid">${seatCards}</div>
+        <div class="lobby-seats-grid">${seatCards}</div>
 
-      <div class="placard-mid">
-        <div class="placard-settings" style="margin:0">
-          <span>🎯 Target: ${S.isHost
-            ? `<select id="hostTarget"><option value="350" ${S.targetScore===350?'selected':''}>350</option><option value="400" ${(S.targetScore||400)===400?'selected':''}>400</option><option value="450" ${S.targetScore===450?'selected':''}>450</option></select>`
-            : `<b>${S.targetScore || 400}</b>`} poin</span>
-          <span>•</span>
-          <span>⏱ Timer: ${S.isHost
-            ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
-            : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
+        <div class="placard-mid">
+          <div class="placard-settings" style="margin:0">
+            <span>🎯 Target: ${S.isHost
+              ? `<select id="hostTarget"><option value="350" ${S.targetScore===350?'selected':''}>350</option><option value="400" ${(S.targetScore||400)===400?'selected':''}>400</option><option value="450" ${S.targetScore===450?'selected':''}>450</option></select>`
+              : `<b>${S.targetScore || 400}</b>`} poin</span>
+            <span>•</span>
+            <span>⏱ Timer: ${S.isHost
+              ? `<select id="hostTimer"><option value="15" ${S.turnMs===15000?'selected':''}>15 dtk</option><option value="30" ${(S.turnMs||30000)===30000?'selected':''}>30 dtk</option><option value="45" ${S.turnMs===45000?'selected':''}>45 dtk</option></select>`
+              : `<b>${(S.turnMs || 30000) / 1000} dtk</b>`}</span>
+          </div>
+          <div class="kecil">${occupiedCount}/4 kursi • <b>${readyCount}/4</b> Siap</div>
         </div>
-        <div class="kecil">${occupiedCount}/4 kursi • <b>${readyCount}/4</b> Siap</div>
-      </div>
 
-      ${!isSpec && occupiedCount ? `<div class="placard-actions">
-        <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Batal)' : '✓ Konfirmasi Siap'}</button>
-        ${(S.isHost && occupiedCount < 4) ? '<button type="button" class="btn" id="bIsi">🤖 Isi Kursi dgn Bot</button>' : ''}
+        ${!isSpec && occupiedCount ? `<div class="placard-actions">
+          <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Batal)' : '✓ Konfirmasi Siap'}</button>
+          ${(S.isHost && occupiedCount < 4) ? '<button type="button" class="btn" id="bIsi">🤖 Isi Kursi dgn Bot</button>' : ''}
+        </div>` : ''}
+        ${!S.isHost ? '<div class="kecil" style="text-align:center;opacity:.8">Hanya Room Master (👑) yang dapat mengatur meja, mengisi Bot, atau mengeluarkan Bot.</div>' : ''}
+      </div>
+      ${showOnlinePanel ? `<div class="lobby-online-panel">
+        <div class="side-card-head" style="padding-bottom:7px">
+          <h3 style="font-size:.9rem;display:flex;align-items:center;gap:6px"><span class="online-dot"></span>Pemain Online</h3>
+          <span class="side-card-sub">1-Klik Undang</span>
+        </div>
+        <div id="placardOnlineList" style="flex:1;overflow-y:auto"></div>
       </div>` : ''}
-      ${!S.isHost ? '<div class="kecil" style="text-align:center;opacity:.8">Hanya Room Master (👑) yang dapat mengatur meja, mengisi Bot, atau mengeluarkan Bot.</div>' : ''}
-      ${occupiedCount < 4 ? '<div class="placard-online"><div class="placard-online-head"><span>Pemain Online</span><span>1-Klik Undang</span></div><div id="placardOnlineList"></div></div>' : ''}
     </div>`;
     renderOnlineLists();
   } else {
