@@ -1954,8 +1954,8 @@
               <div class="community-empty-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="12" height="16" rx="2"/><path d="M9 3h10a2 2 0 0 1 2 2v14"/><path d="M9 13h.01"/></svg>
               </div>
-              <div class="community-empty-title">Belum Ada Meja Publik Aktif</div>
-              <div class="community-empty-sub">Buat meja baru di panel kiri atau langsung main Solo melawan 3 Bot.</div>
+              <div class="community-empty-title">Belum Ada Meja Bermain</div>
+              <div class="community-empty-sub">Buat meja baru atau bermain melawan Bot.</div>
             </div>
           </div>
         </div>
@@ -4574,7 +4574,7 @@ async function bukaTopModal() {
         <button type="button" class="pop-tutup" id="bTutupTop" aria-label="Tutup">✕</button>
       </div>
     </div>
-    <div class="kecil" style="color:rgba(238,240,230,.78)">Peringkat pemain manusia dengan kemenangan ronde terbanyak (Bot tidak dihitung).</div>
+    <div class="kecil" style="color:rgba(238,240,230,.78)">Peringkat pemain kemenangan terbanyak.</div>
     <div id="topPemainBox" style="max-height:52dvh;overflow-y:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.28);padding:6px 8px">
       <p class="kecil" style="padding:14px;text-align:center">Memuat data...</p>
     </div>
@@ -4597,7 +4597,7 @@ async function muatTopPemain() {
     const data = await res.json();
     const list = Array.isArray(data.list) ? data.list : [];
     if (!list.length) {
-      box.innerHTML = '<p class="kecil" style="padding:14px;text-align:center">Belum ada pemenang ronde tercatat (Bot tidak dihitung).</p>';
+      box.innerHTML = '<p class="kecil" style="padding:14px;text-align:center">Belum ada pemenang ronde tercatat.</p>';
       return;
     }
     box.innerHTML = `<table class="skor-tabel" style="font-size:.78rem">
