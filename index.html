@@ -4123,9 +4123,24 @@ function bukaProfilModal() {
       <div class="ingame-prof-title">Riwayat Main Terakhir</div>
       <div style="display:flex;flex-direction:column;gap:6px">${histHtml}</div>
     </div>
+    ${namaVal === 'AdminYGY' ? `<div class="ingame-prof-section" style="border-top:1px dashed rgba(212,175,55,.35);padding-top:12px">
+      <div class="ingame-prof-title" style="color:var(--emas)">Verifikasi PIN</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="password" id="adminPinInput" maxlength="12" inputmode="numeric" placeholder="Masukkan PIN" style="flex:1;min-width:130px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font-size:.84rem">
+        <button type="button" class="btn emas" id="bAdminTriggerUpdate" style="padding:8px 12px;font-size:.8rem">Jeda &amp; Update (10 dtk)</button>
+      </div>
+    </div>` : ''}
   </div>`;
   modal.classList.add('buka');
   $('bTutupProfilModal').onclick = () => { bunyi('klik'); tutupProfilModal(); };
+  if ($('bAdminTriggerUpdate')) {
+    $('bAdminTriggerUpdate').onclick = () => {
+      const pinVal = ($('adminPinInput')?.value || '').trim();
+      if (!pinVal) return pesan('Masukkan PIN terlebih dahulu.');
+      bunyi('klik');
+      sambungWS(() => kirim({ t: 'admin_update', name: 'AdminYGY', pin: pinVal }));
+    };
+  }
   if ($('bModalGantiFoto')) $('bModalGantiFoto').onclick = () => $('avatarFileInput')?.click();
   if ($('bModalHapusFoto')) $('bModalHapusFoto').onclick = () => {
     localProfile.avatar = '';
@@ -6880,7 +6895,10 @@ function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung
     if (sisa <= 0) {
       clearInterval(_updateCountdownTimer);
       _updateCountdownTimer = null;
-      location.reload();
+      overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">🔄</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Memulai Ulang Web...</div><div style="font-size:.84rem;opacity:.88">Menyambungkan kembali ke permainan...</div></div>`;
+      setTimeout(() => {
+        try { window.location.reload(); } catch { window.location.href = location.href; }
+      }, 150);
       return;
     }
     renderOverlay();
