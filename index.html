@@ -1375,77 +1375,367 @@
   }
 
 
-  /* End Game Victory & Summary Screen */
-  .modal-panel.victory-wide { width: min(760px, 100%); gap: 14px; }
-  .victory-banner {
-    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-    padding: 16px 18px; border-radius: 12px;
-    background: radial-gradient(ellipse at 50% 40%, #1b4d3b 0%, #133629 100%);
-    border: 1.5px solid rgba(217, 119, 6, 0.65);
-    box-shadow: inset 0 0 28px rgba(0,0,0,0.45);
+  /* End Game Victory & Summary Screen (Motion Graphic Board) */
+  .modal-panel.victory-wide {
+    width: min(790px, 100%);
+    gap: 12px;
+    background: linear-gradient(180deg, #13281f 0%, #0f1612 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.42);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(251, 191, 36, 0.2);
   }
-  .victory-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }
-  .victory-avatar-wrap { position: relative; flex: none; }
-  .victory-avatar {
-    width: 54px; height: 54px; border-radius: 50%;
-    display: grid; place-items: center; font-size: 1.35rem; font-weight: 800; color: var(--ink);
-    border: 2.5px solid #fbbf24;
+  .vb-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 2px 2px;
+    overflow: hidden;
   }
-  .victory-rank-badge {
-    position: absolute; bottom: -3px; right: -3px; width: 22px; height: 22px; border-radius: 50%;
-    background: var(--amber); color: #fff; font-size: .72rem; font-weight: 800;
-    display: grid; place-items: center; border: 2px solid var(--surface);
+  .vb-sparks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
   }
-  .victory-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 3px; }
-  .victory-mode-tag {
-    font-size: .64rem; font-weight: 800; letter-spacing: .3px; padding: 2px 7px; border-radius: 4px;
+  .vb-spark {
+    position: absolute;
+    top: 28px;
+    left: 50%;
+    width: var(--sz, 7px);
+    height: var(--sz, 7px);
+    border-radius: 2px;
+    background: var(--clr, #fbbf24);
+    box-shadow: 0 0 8px var(--clr, #fbbf24);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: vbSparkBurst var(--dur, 1.35s) cubic-bezier(0.16, 1, 0.3, 1) var(--dl, 0ms) forwards;
+  }
+  @keyframes vbSparkBurst {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.3) rotate(0deg); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(var(--tx, 0px), var(--ty, 60px), 0) scale(1) rotate(var(--rot, 160deg)); }
+  }
+  .vb-ribbon {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(27, 77, 59, 0.96) 0%, rgba(19, 54, 41, 0.98) 65%, rgba(146, 64, 14, 0.42) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.65);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(254, 240, 138, 0.25);
+    overflow: hidden;
+    will-change: transform, opacity;
+    animation: vbRibbonIn .58s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  }
+  .vb-ribbon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(254, 240, 138, 0.2) 48%, transparent 72%);
+    transform: translate3d(-120%, 0, 0);
+    animation: vbShimmer 2.8s ease-in-out .45s infinite;
+    pointer-events: none;
+  }
+  @keyframes vbRibbonIn {
+    0% { opacity: 0; transform: translate3d(0, -22px, 0) scale(0.92); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes vbShimmer {
+    0%, 55% { transform: translate3d(-120%, 0, 0); }
+    100% { transform: translate3d(140%, 0, 0); }
+  }
+  .vb-ribbon-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .vb-emblem {
+    width: 44px; height: 54px; flex: none;
+    border-radius: 7px;
+    background: linear-gradient(145deg, #fde68a 0%, #f59e0b 55%, #b45309 100%);
+    border: 1.5px solid #fef3c7;
+    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.38);
+    display: grid; place-items: center;
+    color: #13281f; font-size: 1.35rem; font-weight: 900;
+    transform: rotate(-8deg);
+    animation: vbEmblemFloat 2.6s ease-in-out infinite;
+  }
+  @keyframes vbEmblemFloat {
+    0%, 100% { transform: rotate(-8deg) translate3d(0, 0, 0); }
+    50% { transform: rotate(-5deg) translate3d(0, -3px, 0); }
+  }
+  .vb-title-wrap { min-width: 0; }
+  .vb-victory-word {
+    font-size: 1.38rem;
+    font-weight: 900;
+    letter-spacing: 2px;
+    line-height: 1.05;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, #fef9c3 0%, #fbbf24 52%, #d97706 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  }
+  .vb-victory-sub {
+    font-size: .78rem;
+    color: rgba(238, 241, 244, 0.9);
+    margin-top: 3px;
+  }
+  .vb-suits {
+    display: flex; align-items: center; gap: 6px; flex: none;
+    font-size: .95rem;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(15, 19, 17, 0.48);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+  }
+  .vb-suits span:nth-child(2), .vb-suits span:nth-child(3) { color: #f87171; }
+  .vb-suits span:nth-child(1), .vb-suits span:nth-child(4) { color: #fde68a; }
+  .vb-mode-pill {
+    font-size: .62rem; font-weight: 800; letter-spacing: .4px;
+    padding: 2px 7px; border-radius: 4px;
     background: var(--amber); color: #fff; text-transform: uppercase;
-  }
-  .victory-title { font-size: 1.18rem; font-weight: 800; color: #fff; margin: 0; line-height: 1.2; }
-  .victory-sub { font-size: .78rem; color: rgba(238, 241, 244, 0.85); margin-top: 3px; }
-  .victory-cards-box {
-    display: flex; align-items: flex-end; gap: 10px; flex: none;
-  }
-  .victory-meld-group { display: flex; align-items: center; }
-  .victory-meld-group .card + .card { margin-left: -10px; }
-  .victory-card-sm { width: 34px !important; height: 48px !important; cursor: default !important; }
-  .victory-tutupan-wrap {
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.18);
-  }
-  .victory-tutupan-wrap .card { border: 2px solid var(--accent-bright); }
-  .victory-tutupan-lbl { font-size: .6rem; font-weight: 700; color: #4ade80; text-transform: uppercase; }
-  .standings-list { display: flex; flex-direction: column; gap: 6px; }
-  .standing-row {
-    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(90px, 1fr) auto;
-    align-items: center; gap: 10px;
-    padding: 9px 12px; border-radius: 8px;
-    background: var(--bg); border: 1px solid var(--border);
-  }
-  .standing-row.rank-1 { border-color: rgba(34, 197, 94, 0.5); background: rgba(22, 163, 74, 0.08); }
-  .standing-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .standing-pos {
-    width: 24px; height: 24px; border-radius: 6px; flex: none;
-    display: grid; place-items: center; font-size: .74rem; font-weight: 800;
-    background: var(--surface-2); color: var(--muted);
-  }
-  .standing-row.rank-1 .standing-pos { background: var(--amber); color: #fff; }
-  .standing-info { min-width: 0; }
-  .standing-name { font-size: .84rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .standing-detail { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .standing-prog { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .standing-prog-head { display: flex; justify-content: space-between; font-size: .66rem; color: var(--muted); }
-  .standing-prog-track { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-  .standing-prog-fill { height: 100%; border-radius: 999px; background: var(--accent-bright); }
-  .standing-scores { text-align: right; flex: none; }
-  .standing-total { font-size: .92rem; font-weight: 800; color: var(--text); }
-  .standing-row.rank-1 .standing-total { color: #fbbf24; }
-  .summary-section-label { font-size: .7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
-  @media (max-width: 600px) {
-    .standing-row { grid-template-columns: minmax(0, 1fr) auto; }
-    .standing-prog { display: none; }
+    margin-right: 6px;
   }
 
+  .vb-table {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .vb-head {
+    display: grid;
+    grid-template-columns: minmax(135px, 1.15fr) minmax(0, 1.35fr) 64px 96px;
+    gap: 10px;
+    padding: 4px 12px;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    color: rgba(253, 230, 138, 0.78);
+  }
+  .vb-head > :nth-child(3) { text-align: center; }
+  .vb-head > :nth-child(4) { text-align: right; }
+
+  .vb-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(135px, 1.15fr) minmax(0, 1.35fr) 64px 96px;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(22, 29, 24, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: vbRowIn .46s cubic-bezier(0.22, 1, 0.36, 1) calc(170ms + var(--vb-i, 0) * 90ms) forwards;
+  }
+  @keyframes vbRowIn {
+    0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.97); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  .vb-row.rank-1 {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0%, rgba(27, 77, 59, 0.88) 60%, rgba(22, 163, 74, 0.28) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.72);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(254, 240, 138, 0.25);
+  }
+  .vb-row.rank-1::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(254, 240, 138, 0.14) 50%, transparent 70%);
+    transform: translate3d(-120%, 0, 0);
+    animation: vbShimmer 3.2s ease-in-out .9s infinite;
+    pointer-events: none;
+  }
+
+  .vb-player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .vb-avatar-wrap { position: relative; flex: none; }
+  .vb-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 1.05rem; font-weight: 800; color: var(--ink);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  }
+  .vb-row.rank-1 .vb-avatar {
+    width: 44px; height: 44px;
+    border: 2.5px solid #fbbf24;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.4);
+  }
+  .vb-winner-tag {
+    position: absolute;
+    left: -5px; right: -5px; bottom: -4px;
+    text-align: center;
+    font-size: .52rem; font-weight: 900; letter-spacing: .5px;
+    padding: 1px 4px; border-radius: 4px;
+    background: linear-gradient(90deg, #b45309, #f59e0b, #b45309);
+    color: #fff;
+    border: 1px solid #fef3c7;
+    transform: rotate(-5deg);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    animation: vbWinnerPop .5s cubic-bezier(0.22, 1.35, 0.36, 1) .42s both;
+  }
+  @keyframes vbWinnerPop {
+    0% { opacity: 0; transform: rotate(-14deg) scale(0.5); }
+    100% { opacity: 1; transform: rotate(-5deg) scale(1); }
+  }
+  .vb-rank-pill {
+    position: absolute; bottom: -3px; right: -3px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: var(--surface-2); color: var(--text);
+    border: 1.5px solid var(--border-strong);
+    font-size: .62rem; font-weight: 800;
+    display: grid; place-items: center;
+  }
+  .vb-name-box { min-width: 0; }
+  .vb-name {
+    font-size: .84rem; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .vb-row.rank-1 .vb-name { color: #fef3c7; font-size: .88rem; }
+  .vb-subdetail {
+    font-size: .66rem; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .vb-cards {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .vb-meld-fan {
+    display: flex;
+    align-items: center;
+    padding-bottom: 4px;
+    border-bottom: 2.5px solid var(--meld-clr, #54e98a);
+  }
+  .vb-meld-fan .card + .card { margin-left: -11px; }
+  .vb-hand-fan {
+    display: flex;
+    align-items: center;
+    padding-bottom: 4px;
+    opacity: 0.78;
+  }
+  .vb-hand-fan .card + .card { margin-left: -11px; }
+  .vb-card-sm {
+    width: 30px !important;
+    height: 42px !important;
+    cursor: default !important;
+    flex: none;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45) !important;
+    animation: vbCardPop .34s cubic-bezier(0.22, 1.25, 0.36, 1) calc(260ms + var(--vb-i, 0) * 90ms + var(--c-i, 0) * 35ms) both;
+  }
+  @keyframes vbCardPop {
+    0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.84); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  .vb-tutupan-chip {
+    font-size: .58rem; font-weight: 800; color: #4ade80;
+    border: 1px solid rgba(84, 233, 138, 0.4);
+    background: rgba(22, 163, 74, 0.16);
+    padding: 2px 6px; border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .vb-coin-col { display: flex; justify-content: center; }
+  .vb-coin {
+    min-width: 48px; height: 48px; padding: 0 6px;
+    border-radius: 999px;
+    display: grid; place-items: center;
+    font-size: .78rem; font-weight: 900;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.38);
+    animation: vbCoinPop .45s cubic-bezier(0.22, 1.35, 0.36, 1) calc(320ms + var(--vb-i, 0) * 90ms) both;
+  }
+  @keyframes vbCoinPop {
+    0% { opacity: 0; transform: scale(0.45); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .vb-coin.pos {
+    background: radial-gradient(circle at 30% 28%, #fef08a 0%, #f59e0b 58%, #b45309 100%);
+    border: 2px solid #fde68a;
+    color: #271502;
+  }
+  .vb-coin.neg {
+    background: radial-gradient(circle at 30% 28%, #e2e8f0 0%, #64748b 62%, #334155 100%);
+    border: 2px solid #cbd5e1;
+    color: #0f172a;
+  }
+
+  .vb-total-col { text-align: right; min-width: 0; }
+  .vb-total-num { font-size: .95rem; font-weight: 900; color: var(--text); line-height: 1.1; }
+  .vb-row.rank-1 .vb-total-num { color: #fbbf24; font-size: 1.04rem; }
+  .vb-target-lbl { font-size: .64rem; color: var(--muted); margin-top: 2px; }
+  .vb-bar-track {
+    width: 100%; height: 5px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden; margin-top: 4px;
+  }
+  .vb-bar-fill {
+    height: 100%; border-radius: 999px;
+    background: var(--accent-bright);
+    transform-origin: left center;
+    animation: vbBarGrow .65s cubic-bezier(0.22, 1, 0.36, 1) calc(340ms + var(--vb-i, 0) * 90ms) both;
+  }
+  .vb-row.rank-1 .vb-bar-fill { background: linear-gradient(90deg, #54e98a, #fbbf24); }
+  @keyframes vbBarGrow {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+
+  .vb-details {
+    position: relative;
+    z-index: 1;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(15, 19, 17, 0.55);
+    padding: 6px 10px;
+  }
+  .vb-details summary {
+    cursor: pointer;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--muted);
+    user-select: none;
+    list-style: none;
+  }
+  .vb-details summary::-webkit-details-marker { display: none; }
+  .vb-details[open] summary { color: var(--text); margin-bottom: 8px; }
+  .vb-actions-anim {
+    animation: vbRowIn .42s cubic-bezier(0.22, 1, 0.36, 1) .48s both;
+  }
+
+  @media (max-width: 640px) {
+    .vb-ribbon { padding: 10px 12px; }
+    .vb-emblem { width: 36px; height: 44px; font-size: 1.1rem; }
+    .vb-victory-word { font-size: 1.12rem; letter-spacing: 1.4px; }
+    .vb-suits { display: none; }
+    .vb-head { display: none; }
+    .vb-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "player coin total"
+        "cards cards cards";
+      gap: 6px 8px;
+      padding: 8px 10px;
+    }
+    .vb-player { grid-area: player; }
+    .vb-coin-col { grid-area: coin; }
+    .vb-total-col { grid-area: total; }
+    .vb-cards { grid-area: cards; padding-top: 2px; }
+    .vb-card-sm { width: 25px !important; height: 35px !important; }
+    .vb-meld-fan .card + .card, .vb-hand-fan .card + .card { margin-left: -9px; }
+    .vb-coin { min-width: 40px; height: 40px; font-size: .7rem; }
+  }
 
   /* Pemain Online & Direct Invite */
   .online-list { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; scrollbar-width: thin; }
@@ -6104,6 +6394,7 @@ function tampilModalHasil() {
 
   let victoryHTML = '';
   let shareSummaryText = '';
+  const meldColors = ['#54e98a', '#fbbf24', '#38bdf8', '#fb7185'];
   if (isMatchEnd) {
     const ranked = (sum.players || [])
       .map((pl, idx) => ({ ...pl, idx }))
@@ -6111,42 +6402,76 @@ function tampilModalHasil() {
     const champIdx = S.matchWinner.idx ?? ranked[0]?.idx ?? 0;
     const iWon = champIdx === S.me;
     const modeTag = sum.mode === 'ngetoom' ? 'NGE-TOOM (+250)' : sum.mode === 'cekih' ? 'CEKIH!' : sum.mode === 'deck_empty' ? 'DECK HABIS' : 'TUTUP';
-    const winPlayer = (S.players || [])[sum.winnerIdx];
-    const lastMeld = winPlayer && Array.isArray(winPlayer.melds) && winPlayer.melds.length
-      ? winPlayer.melds[winPlayer.melds.length - 1]
-      : null;
-    const meldPreviewHTML = lastMeld
-      ? `<div class="victory-meld-group">${lastMeld.map((c) => face(c, 'victory-card-sm')).join('')}</div>`
-      : '';
-    const tutupanHTML = sum.tutupanCard
-      ? `<div class="victory-tutupan-wrap">${face(sum.tutupanCard, 'victory-card-sm')}<span class="victory-tutupan-lbl">Tutupan</span></div>`
-      : '';
 
-    const standingsHTML = ranked.map((pl, rIdx) => {
+    const sparksHTML = Array.from({ length: 14 }, (_, i) => {
+      const angle = (i / 14) * Math.PI * 2;
+      const dist = 65 + (i % 3) * 42;
+      const tx = Math.round(Math.cos(angle) * dist * 2.1);
+      const ty = Math.round(Math.sin(angle) * dist * 0.65 + 24);
+      const clr = i % 3 === 0 ? '#54e98a' : (i % 2 === 0 ? '#fbbf24' : '#fef08a');
+      const sz = 5 + (i % 3) * 2;
+      const dl = (i % 5) * 45;
+      return `<span class="vb-spark" style="--tx:${tx}px;--ty:${ty}px;--rot:${90 + i * 35}deg;--clr:${clr};--sz:${sz}px;--dl:${dl}ms"></span>`;
+    }).join('');
+
+    const boardRowsHTML = ranked.map((pl, rIdx) => {
       const isMe = pl.idx === S.me;
+      const isChamp = rIdx === 0;
       const pct = Math.max(0, Math.min(100, Math.round(((pl.newScore || 0) / targetPts) * 100)));
-      const dCls = pl.delta > 0 ? 'pos' : (pl.delta < 0 ? 'neg' : '');
+      const pObj = (S.players || [])[pl.idx] || {};
+      const melds = Array.isArray(pObj.melds) ? pObj.melds : [];
+      const openHand = Array.isArray(pObj.openHand) ? pObj.openHand : (isMe && Array.isArray(S.hand) ? S.hand : []);
+
+      let cardCount = 0;
+      const maxShowCards = 7;
+      const meldGroupsHTML = melds.map((grp, gIdx) => {
+        if (cardCount >= maxShowCards) return '';
+        const slice = grp.slice(0, maxShowCards - cardCount);
+        cardCount += slice.length;
+        const mClr = meldColors[gIdx % meldColors.length];
+        return `<div class="vb-meld-fan" style="--meld-clr:${mClr}">${slice.map((c, ci) => face(c, 'vb-card-sm', `style="--c-i:${ci}"`)).join('')}</div>`;
+      }).join('');
+
+      let handGroupHTML = '';
+      if (cardCount < maxShowCards && openHand.length) {
+        const slice = openHand.slice(0, maxShowCards - cardCount);
+        handGroupHTML = `<div class="vb-hand-fan">${slice.map((c, ci) => face(c, 'vb-card-sm', `style="--c-i:${cardCount + ci}"`)).join('')}</div>`;
+      }
+      const tutupanChip = (pl.idx === sum.winnerIdx && sum.tutupanCard)
+        ? `<span class="vb-tutupan-chip">Tutup ${fmtCard(sum.tutupanCard)}</span>`
+        : '';
+      const cardsHTML = (meldGroupsHTML || handGroupHTML || tutupanChip)
+        ? `${meldGroupsHTML}${handGroupHTML}${tutupanChip}`
+        : `<span class="kecil" style="opacity:.65">Tidak ada kartu terbuka</span>`;
+
+      const deltaVal = pl.delta || 0;
+      const coinCls = deltaVal >= 0 ? 'pos' : 'neg';
       const detailParts = [
         `Kombinasi ${pl.meldPts ? '+' + pl.meldPts : '0'}`,
         pl.leftoverPenalty ? `Sisa -${pl.leftoverPenalty}` : null,
         pl.tercekihPenalty ? `Tercekih -${pl.tercekihPenalty}` : null,
         pl.deadPenalty ? `Mati -${pl.deadPenalty}` : null
       ].filter(Boolean).join(' • ');
-      return `<div class="standing-row ${rIdx === 0 ? 'rank-1' : ''}">
-        <div class="standing-left">
-          <span class="standing-pos">#${rIdx + 1}</span>
-          <div class="standing-info">
-            <div class="standing-name">${esc(pl.name)}${isMe ? ' (kamu)' : ''}${pl.overtaken ? '<span class="overtake-tag">OVERTAKE 0</span>' : ''}</div>
-            <div class="standing-detail">${detailParts}</div>
+
+      return `<div class="vb-row ${isChamp ? 'rank-1' : ''}" style="--vb-i:${rIdx}">
+        <div class="vb-player">
+          <div class="vb-avatar-wrap">
+            <div class="vb-avatar" style="background:${PAL[pl.idx] || '#d9a441'}">${esc([...pl.name][0] || '?')}</div>
+            ${isChamp ? '<span class="vb-winner-tag">WINNER</span>' : `<span class="vb-rank-pill">#${rIdx + 1}</span>`}
+          </div>
+          <div class="vb-name-box">
+            <div class="vb-name">${esc(pl.name)}${isMe ? ' (kamu)' : ''}${pl.overtaken ? '<span class="overtake-tag">OVERTAKE 0</span>' : ''}</div>
+            <div class="vb-subdetail">${detailParts}</div>
           </div>
         </div>
-        <div class="standing-prog">
-          <div class="standing-prog-head"><span>Target ${targetPts}</span><span>${pct}%</span></div>
-          <div class="standing-prog-track"><div class="standing-prog-fill" style="width:${pct}%"></div></div>
+        <div class="vb-cards">${cardsHTML}</div>
+        <div class="vb-coin-col">
+          <div class="vb-coin ${coinCls}" data-count="${deltaVal}" data-sign="1">${deltaVal >= 0 ? '+' + deltaVal : deltaVal}</div>
         </div>
-        <div class="standing-scores">
-          <div class="standing-total">${pl.newScore} PTS</div>
-          <div class="${dCls}" style="font-size:.7rem">${pl.delta >= 0 ? '+' + pl.delta : pl.delta}</div>
+        <div class="vb-total-col">
+          <div class="vb-total-num" data-count="${pl.newScore || 0}" data-suffix=" PTS">${pl.newScore || 0} PTS</div>
+          <div class="vb-target-lbl">Target ${targetPts} (${pct}%)</div>
+          <div class="vb-bar-track"><div class="vb-bar-fill" style="width:${pct}%"></div></div>
         </div>
       </div>`;
     }).join('');
@@ -6155,26 +6480,28 @@ function tampilModalHasil() {
       ranked.map((pl, i) => `#${i + 1} ${pl.name}: ${pl.newScore} poin`).join('\n');
 
     victoryHTML = `
-      <div class="victory-banner">
-        <div class="victory-left">
-          <div class="victory-avatar-wrap">
-            <div class="victory-avatar" style="background:${PAL[champIdx] || '#d9a441'}">${esc([...S.matchWinner.name][0] || '?')}</div>
-            <span class="victory-rank-badge">1</span>
-          </div>
-          <div style="min-width:0">
-            <div class="victory-meta">
-              <span class="victory-mode-tag">${modeTag}</span>
-              <span class="kecil" style="color:rgba(255,255,255,0.75)">Ronde ${sum.round} • Target ${targetPts}</span>
+      <div class="vb-stage">
+        <div class="vb-sparks" aria-hidden="true">${sparksHTML}</div>
+        <div class="vb-ribbon">
+          <div class="vb-ribbon-left">
+            <div class="vb-emblem" aria-hidden="true">♠</div>
+            <div class="vb-title-wrap">
+              <div class="vb-victory-word">VICTORY</div>
+              <div class="vb-victory-sub">
+                <span class="vb-mode-pill">${modeTag}</span>
+                ${iWon ? `Kamu juara dengan <b>${S.matchWinner.score} poin</b>!` : `<b>${esc(S.matchWinner.name)}</b> juara dengan <b>${S.matchWinner.score} poin</b>`} • Ronde ${sum.round}
+              </div>
             </div>
-            <div class="victory-title">${iWon ? 'Kamu Menang Pertandingan!' : `${esc(S.matchWinner.name)} Juara Match!`}</div>
-            <div class="victory-sub">Skor akhir <b>${S.matchWinner.score} poin</b> mencapai target kemenangan.</div>
           </div>
+          <div class="vb-suits" aria-hidden="true"><span>♠</span><span>♥</span><span>♦</span><span>♣</span></div>
         </div>
-        ${(meldPreviewHTML || tutupanHTML) ? `<div class="victory-cards-box">${meldPreviewHTML}${tutupanHTML}</div>` : ''}
-      </div>
-      <div class="summary-section-label">Klasemen Akhir</div>
-      <div class="standings-list">${standingsHTML}</div>
-      <div class="summary-section-label">Rincian Ronde Penutup (Ronde ${sum.round})</div>`;
+        <div class="vb-table">
+          <div class="vb-head">
+            <span>Pemain</span><span>Kartu</span><span>Ronde</span><span>Total</span>
+          </div>
+          ${boardRowsHTML}
+        </div>
+      </div>`;
   }
 
   const actionsHTML = isMatchEnd
@@ -6184,6 +6511,15 @@ function tampilModalHasil() {
     : `<span class="kecil" style="margin-right:auto">Ronde berikutnya dimulai otomatis...</span>
        <button type="button" class="btn" id="bTutupHasilBtn">Tutup</button>`;
 
+  const tableBlockHTML = `<div style="overflow-x:auto">
+    <table class="skor-tabel">
+      <thead>
+        <tr><th>Pemain</th><th>Kombinasi</th><th>Sisa</th><th>Denda</th><th>Tutup</th><th>Ronde</th><th>Total</th></tr>
+      </thead>
+      <tbody>${rowsHTML}</tbody>
+    </table>
+  </div>`;
+
   const modal = $('hasilModal');
   modal.innerHTML = `<div class="modal-panel ${isMatchEnd ? 'victory-wide' : 'wide'}">
     <div class="ambil-head">
@@ -6192,18 +6528,33 @@ function tampilModalHasil() {
     </div>
     ${victoryHTML}
     <div class="kecil" style="color:var(--text)">${esc(S.log)}</div>
-    <div style="overflow-x:auto">
-      <table class="skor-tabel">
-        <thead>
-          <tr><th>Pemain</th><th>Kombinasi</th><th>Sisa</th><th>Denda</th><th>Tutup</th><th>Ronde</th><th>Total</th></tr>
-        </thead>
-        <tbody>${rowsHTML}</tbody>
-      </table>
-    </div>
+    ${isMatchEnd
+      ? `<details class="vb-details"><summary>▾ Lihat Rincian Ronde Penutup (Ronde ${sum.round})</summary>${tableBlockHTML}</details>`
+      : tableBlockHTML}
     ${!isMatchEnd ? '<div class="round-progress"><i></i></div>' : ''}
-    <div class="modal-actions">${actionsHTML}</div>
+    <div class="modal-actions ${isMatchEnd ? 'vb-actions-anim' : ''}">${actionsHTML}</div>
   </div>`;
   modal.classList.add('buka');
+
+  if (isMatchEnd) {
+    const countEls = modal.querySelectorAll('[data-count]');
+    const startTs = performance.now();
+    const durMs = 680;
+    const stepCount = (now) => {
+      if (!modal.classList.contains('buka')) return;
+      const t = Math.min(1, (now - startTs) / durMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+      countEls.forEach((el) => {
+        const target = Number(el.dataset.count || 0);
+        const val = Math.round(target * ease);
+        const sign = el.dataset.sign ? (val >= 0 ? '+' : '') : '';
+        const suffix = el.dataset.suffix || '';
+        el.textContent = `${sign}${val}${suffix}`;
+      });
+      if (t < 1) requestAnimationFrame(stepCount);
+    };
+    requestAnimationFrame(stepCount);
+  }
 
   const closeFn = () => { hasilDismissedRound = S.round; tutupModalHasil(); };
   $('bTutupHasilX').onclick = closeFn;
