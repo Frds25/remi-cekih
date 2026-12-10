@@ -10,6 +10,7 @@ process.on('uncaughtException', (err) => { console.error('Uncaught exception:', 
 process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:', err); });
 const TURN_MS = 30000;
 const rooms = new Map();
+const SNAPSHOT_FILE = path.join(DATA_DIR, 'rooms_snapshot.json');
 let _rtcEpochSeq = 1;
 const nextRtcEpoch = () => ++_rtcEpochSeq;
 
@@ -45,7 +46,7 @@ function getRtcConfig() {
   return { iceServers, iceCandidatePoolSize: 4 };
 }
 
-const DATA_DIR = process.env.DATA_DIR || __dirname;
+const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : __dirname);
 try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const leaderboard = new Map();
@@ -286,7 +287,139 @@ function buildPublicPlayersView(room, revealAll) {
   });
 }
 
+let _snapshotTimer = null;
+function saveRoomsSnapshot() {
+  try {
+    const list = [];
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      if (!room || !room.players.some((pl) => pl && !pl.isBot)) continue;
+      list.push({
+        code: room.code,
+        phase: room.phase,
+        round: room.round,
+        dealer: room.dealer,
+        turn: room.turn,
+        step: room.step,
+        lock: !!room.lock,
+        finalRoundTurn: !!room.finalRoundTurn,
+        targetScore: room.targetScore || 400,
+        turnMs: room.turnMs || TURN_MS,
+        hostToken: room.hostToken || null,
+        deck: room.deck || [],
+        discard: room.discard || [],
+        deadCards: room.deadCards || [],
+        lastDiscard: room.lastDiscard || null,
+        log: room.log || '',
+        roundSummary: room.roundSummary || null,
+        matchWinner: room.matchWinner || null,
+        remainingDeadlineMs: (room.phase === 'play' && room.deadline) ? Math.max(5000, room.deadline - now) : 0,
+        players: room.players.map((pl) => pl ? {
+          name: pl.name,
+          originalName: pl.originalName || pl.name,
+          avatar: pl.avatar || '',
+          token: pl.token || null,
+          score: pl.score || 0,
+          hand: pl.hand || [],
+          melds: pl.melds || [],
+          took: !!pl.took,
+          cekih: !!pl.cekih,
+          deadPenalty: pl.deadPenalty || 0,
+          ready: !!pl.ready,
+          isBot: !!pl.isBot
+        } : null)
+      });
+    }
+    fs.writeFileSync(SNAPSHOT_FILE, JSON.stringify({ savedAt: now, rooms: list }), 'utf8');
+  } catch (e) {
+    console.error('Gagal menyimpan snapshot room:', e && e.message ? e.message : e);
+  }
+}
+
+function scheduleSnapshotSave() {
+  if (_snapshotTimer) return;
+  _snapshotTimer = setTimeout(() => {
+    _snapshotTimer = null;
+    saveRoomsSnapshot();
+  }, 2000);
+}
+
+function restoreRoomsSnapshot() {
+  try {
+    if (!fs.existsSync(SNAPSHOT_FILE)) return;
+    const raw = fs.readFileSync(SNAPSHOT_FILE, 'utf8');
+    try { fs.unlinkSync(SNAPSHOT_FILE); } catch {}
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.rooms)) return;
+    if (parsed.savedAt && (Date.now() - parsed.savedAt) > 15 * 60 * 1000) return;
+
+    let restored = 0;
+    for (const snap of parsed.rooms) {
+      if (!snap || !snap.code || rooms.has(snap.code)) continue;
+      const room = createRoom(snap.code, snap.targetScore, Math.round((snap.turnMs || TURN_MS) / 1000));
+      room.phase = snap.phase || 'lobby';
+      room.round = snap.round || 0;
+      room.dealer = snap.dealer || 0;
+      room.turn = snap.turn || 0;
+      room.step = snap.step || 'draw';
+      room.lock = !!snap.lock;
+      room.finalRoundTurn = !!snap.finalRoundTurn;
+      room.hostToken = snap.hostToken || null;
+      room.deck = Array.isArray(snap.deck) ? snap.deck : [];
+      room.discard = Array.isArray(snap.discard) ? snap.discard : [];
+      room.deadCards = Array.isArray(snap.deadCards) ? snap.deadCards : [];
+      room.lastDiscard = snap.lastDiscard || null;
+      room.log = snap.log || 'Server selesai diperbarui. Melanjutkan permainan...';
+      room.roundSummary = snap.roundSummary || null;
+      room.matchWinner = snap.matchWinner || null;
+      room.deadline = (room.phase === 'play' && snap.remainingDeadlineMs)
+        ? (Date.now() + Math.max(5000, Number(snap.remainingDeadlineMs)))
+        : (room.phase === 'play' ? Date.now() + (room.turnMs || TURN_MS) : 0);
+      room.players = (Array.isArray(snap.players) ? snap.players : [null, null, null, null]).slice(0, 4).map((sp) => {
+        if (!sp) return null;
+        return {
+          ws: null,
+          name: sp.name,
+          originalName: sp.originalName || sp.name,
+          avatar: sp.avatar || '',
+          token: sp.token || null,
+          score: sp.score || 0,
+          hand: Array.isArray(sp.hand) ? sp.hand : [],
+          melds: Array.isArray(sp.melds) ? sp.melds : [],
+          took: !!sp.took,
+          cekih: !!sp.cekih,
+          deadPenalty: sp.deadPenalty || 0,
+          micOn: false,
+          rtcEpoch: 1,
+          ready: !!sp.ready,
+          isBot: !!sp.isBot,
+          disconnected: !sp.isBot
+        };
+      });
+      while (room.players.length < 4) room.players.push(null);
+
+      // Beri waktu 90 detik bagi pemain untuk auto-rejoin setelah update
+      room.emptyCleanupTimer = setTimeout(() => {
+        if (!room.players.some((pl) => pl && !pl.isBot && pl.ws)) {
+          closeRoom(room);
+        }
+      }, 90000);
+
+      if (room.phase === 'round_end') {
+        room.nextRoundTimer = setTimeout(() => startRound(room), 5000);
+      } else if (room.phase === 'play') {
+        scheduleBotIfNeeded(room);
+      }
+      restored++;
+    }
+    if (restored > 0) console.log(`Memulihkan ${restored} room aktif dari snapshot.`);
+  } catch (e) {
+    console.error('Gagal memulihkan snapshot room:', e && e.message ? e.message : e);
+  }
+}
+
 function broadcast(room) {
+  scheduleSnapshotSave();
   const revealAll = room.phase === 'round_end' || room.phase === 'match_end';
   const specList = (room.spectators || []).map((s) => ({ id: s.id, name: s.name, micOn: !!s.micOn, rtcEpoch: s.rtcEpoch || 1, wantTakeover: !!s.wantTakeover }));
   const publicPlayers = buildPublicPlayersView(room, revealAll);
@@ -1154,6 +1287,7 @@ function handleMessage(ws, raw) {
       try { target.ws.close(); } catch {}
     }
     clearTimeout(room.emptyCleanupTimer);
+    room.emptyCleanupTimer = null;
     clearTimeout(target.lobbyDisconnectTimer);
     target.ws = ws;
     target.isBot = false;
@@ -1167,6 +1301,7 @@ function handleMessage(ws, raw) {
     room.log = `${target.name} kembali terhubung ke meja.`;
     broadcast(room);
     broadcastNotice(room, room.log);
+    if (room.phase === 'play') scheduleBotIfNeeded(room);
     return;
   }
 
@@ -1879,6 +2014,35 @@ const wsHeartbeat = setInterval(() => {
 
 wss.on('close', () => clearInterval(wsHeartbeat));
 
+restoreRoomsSnapshot();
+
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server Remi Cekih berjalan di http://localhost:${PORT}`);
+  console.log(`Server Remi Cekih berjalan di http://localhost:${PORT} (data: ${DATA_DIR})`);
 });
+
+let _shuttingDown = false;
+function handleGracefulShutdown(sig) {
+  if (_shuttingDown) return;
+  _shuttingDown = true;
+  console.log(`Menerima ${sig}, menyimpan snapshot room & mengirim hitung mundur update...`);
+  saveRoomsSnapshot();
+  const payload = JSON.stringify({
+    t: 'update_countdown',
+    seconds: 10,
+    msg: 'Pembaruan sedang berlangsung'
+  });
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      try { client.send(payload); } catch {}
+    }
+  }
+  setTimeout(() => {
+    saveRoomsSnapshot();
+    try { wss.close(); } catch {}
+    try { server.close(() => process.exit(0)); } catch { process.exit(0); }
+    setTimeout(() => process.exit(0), 1000).unref();
+  }, 8500);
+}
+
+process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
