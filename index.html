@@ -2424,10 +2424,17 @@ function hitungEstimasiTangan(cards, tableMelds = []) {
 
 let S = { phase:'lobby', players:[], me:0, hand:[], discard:[], deadCards:[], purpleIds:[], cekihInfo:null, deck:0, log:'Pilih cara bermain.', turn:0, code:'', took:false };
 
-const PIPS = {2:[[50,32],[50,108]],3:[[50,30],[50,70],[50,110]],4:[[34,32],[66,32],[34,108],[66,108]],5:[[34,32],[66,32],[50,70],[34,108],[66,108]],
-  6:[[34,32],[66,32],[34,70],[66,70],[34,108],[66,108]],7:[[34,30],[66,30],[50,50],[34,70],[66,70],[34,110],[66,110]],
-  8:[[34,30],[66,30],[50,50],[34,70],[66,70],[50,90],[34,110],[66,110]],9:[[34,29],[66,29],[34,56],[66,56],[50,70],[34,84],[66,84],[34,111],[66,111]],
-  10:[[34,29],[66,29],[50,43],[34,56],[66,56],[34,84],[66,84],[50,97],[34,111],[66,111]]};
+const PIPS = {
+  2: [[50,30],[50,110]],
+  3: [[50,28],[50,70],[50,112]],
+  4: [[36,30],[64,30],[36,110],[64,110]],
+  5: [[36,30],[64,30],[50,70],[36,110],[64,110]],
+  6: [[36,28],[64,28],[36,70],[64,70],[36,112],[64,112]],
+  7: [[36,28],[64,28],[50,49],[36,70],[64,70],[36,112],[64,112]],
+  8: [[36,28],[64,28],[50,49],[36,70],[64,70],[50,91],[36,112],[64,112]],
+  9: [[36,28],[64,28],[36,56],[64,56],[50,70],[36,84],[64,84],[36,112],[64,112]],
+  10: [[36,28],[64,28],[50,42],[36,56],[64,56],[36,84],[64,84],[50,98],[36,112],[64,112]]
+};
 const tx = (x, y, z, txt, ex = '') => `<text x="${x}" y="${y}" font-size="${z}" text-anchor="middle" dominant-baseline="central" ${ex}>${txt}</text>`;
 const SUIT_PATHS = {
   S: 'M0,-10 C-3,-5 -10,-1 -10,4 C-10,7.5 -7,9.5 -4,9.5 C-2.2,9.5 -1,8.5 -0.5,7.5 L-2.5,11 L2.5,11 L0.5,7.5 C1,8.5 2.2,9.5 4,9.5 C7,9.5 10,7.5 10,4 C10,-1 3,-5 0,-10 Z',
@@ -2453,15 +2460,18 @@ function art(c) {
     return jkSvg;
   }
   const col = c.suit === 'H' || c.suit === 'D' ? '#c81e27' : '#14181c', r = LBL(c.rank);
-  const idx = tx(18, 21, r.length > 1 ? 22 : 26, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + suitGlyph(c.suit, 18, 44, 19, col);
+  const idx = tx(14, 19, r.length > 1 ? 17 : 21, r, `font-family="Georgia,serif" font-weight="bold" fill="${col}"`) + suitGlyph(c.suit, 14, 37, 14, col);
   let body;
-  if (c.rank === 14) body = suitGlyph(c.suit, 50, 70, 56, col);
+  if (c.rank === 14) body = suitGlyph(c.suit, 50, 70, 48, col);
   else if (c.rank >= 11) {
     const crown = c.rank === 11 ? `<path d="M38 44 Q40 30 56 32 L64 37 L62 44 Z" fill="${col}"/><path d="M56 32 Q66 24 68 30" stroke="#d9a441" stroke-width="2" fill="none"/>`
       : `<path d="${c.rank === 13 ? 'M37 44 L39 32 L45 38 L50 30 L55 38 L61 32 L63 44 Z' : 'M39 44 L40 34 L46 40 L50 33 L54 40 L60 34 L61 44 Z'}" fill="#d9a441" stroke="#7a5a10" stroke-width="1"/>`;
     const half = `${crown}<circle cx="50" cy="52" r="8" fill="#f2d4b0" stroke="#7a5a3a"/><path d="M32 70 Q34 60 50 60 Q66 60 68 70 Z" fill="${col}"/>${suitGlyph(c.suit, 65, 31, 11, col)}`;
-    body = `<rect x="25" y="22" width="50" height="96" rx="4" fill="#fdf3d8" stroke="${col}" stroke-width="1.6"/>${half}<g transform="rotate(180 50 70)">${half}</g>`;
-  } else body = PIPS[c.rank].map(([x, y]) => suitGlyph(c.suit, x, y, 22, col, y > 70)).join('');
+    body = `<rect x="27" y="22" width="46" height="96" rx="4" fill="#fdf3d8" stroke="${col}" stroke-width="1.6"/>${half}<g transform="rotate(180 50 70)">${half}</g>`;
+  } else {
+    const pipSize = c.rank >= 9 ? 15 : 16;
+    body = PIPS[c.rank].map(([x, y]) => suitGlyph(c.suit, x, y, pipSize, col, y > 70)).join('');
+  }
   const svg = `<svg viewBox="0 0 100 140">${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
   if (c.id) _artCache.set(c.id, svg);
   return svg;
