@@ -1658,15 +1658,98 @@
   .ingame-prof-section { margin-top: 10px; }
   .ingame-prof-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
   .ingame-prof-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
+  /* Splash Screen: kocok kartu */
+  #splashScreen{
+    gap:clamp(12px,3.4vh,28px);
+    padding:max(16px,env(safe-area-inset-top)) 24px max(16px,env(safe-area-inset-bottom));
+    background:radial-gradient(ellipse 75% 55% at 50% 44%,var(--felt-1) 0%,var(--felt-2) 52%,var(--bg) 100%);
+    transition:opacity .45s ease,transform .45s ease;
+  }
+  #splashScreen::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(2,8,5,.55) 100%)}
+  #splashScreen>*{position:relative;z-index:1}
+  #splashScreen.sembunyi{transform:scale(1.04)}
+  #splashScreen .splash-title{font-size:clamp(1.4rem,4.6vh,1.9rem);letter-spacing:-.02em}
+
+  .sp-stage{--spw:clamp(40px,min(13vw,14vh),80px);position:relative;width:calc(var(--spw)*3.6);height:calc(var(--spw)*1.95)}
+  .sp-deck,.sp-hero{position:absolute;left:50%;top:46%;width:var(--spw);height:calc(var(--spw)*1.4);transform:translate(-50%,-50%)}
+
+  .sp-card,.sp-back{
+    background-color:#7f1d1d;
+    background-image:
+      repeating-linear-gradient(45deg,rgba(255,255,255,.08) 0 1px,transparent 1px 5px),
+      repeating-linear-gradient(-45deg,rgba(255,255,255,.08) 0 1px,transparent 1px 5px);
+    border:1.5px solid #f1f5f9;
+    box-shadow:inset 0 0 0 3px #7f1d1d,inset 0 0 0 4px rgba(255,255,255,.22);
+  }
+  .sp-card{
+    --n:7;--s:1;
+    position:absolute;inset:0;z-index:var(--i);
+    border-radius:calc(var(--spw)*.08);
+    filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));
+    transform:translateY(calc(var(--i)*-1.1px));
+    transition:opacity .25s ease;
+    animation:sp-shuffle 2.2s cubic-bezier(.45,.05,.3,1) infinite;
+    animation-delay:calc((var(--n) - var(--i))*-50ms);
+  }
+  .sp-card:nth-child(odd){--s:-1}
+  @keyframes sp-shuffle{
+    0%,6%   {transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
+    26%     {transform:translate(calc(var(--s)*var(--spw)*1.15),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*9deg))}
+    50%     {transform:translate(calc(var(--s)*var(--spw)*1.15),calc(var(--i)*-1.1px - 5px)) rotate(calc(var(--s)*9deg))}
+    72%     {transform:translate(calc(var(--s)*var(--spw)*.18),calc(var(--i)*-1.1px - 32px)) rotate(calc(var(--s)*3deg))}
+    86%,100%{transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
+  }
+  .sp-shadow{position:absolute;left:50%;bottom:6%;width:calc(var(--spw)*1.1);height:calc(var(--spw)*.2);transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:sp-spread 2.2s cubic-bezier(.45,.05,.3,1) infinite}
+  @keyframes sp-spread{
+    0%,6%,86%,100%{transform:translateX(-50%) scaleX(1);opacity:.9}
+    26%,50%{transform:translateX(-50%) scaleX(2.8);opacity:.6}
+  }
+
+  .sp-hero{opacity:0;transform:translate(-50%,-50%) scale(.9);perspective:800px;transition:opacity .25s ease,transform .5s cubic-bezier(.2,1,.3,1)}
+  .sp-hero-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.45,.05,.2,1) .25s}
+  .sp-face{position:absolute;inset:0;border-radius:calc(var(--spw)*.08);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .sp-front{transform:rotateY(180deg);background:#fff;border:1.5px solid #cbd5e1}
+  .sp-front svg{display:block;width:100%;height:100%}
+  #splashScreen.finish .sp-card{opacity:0}
+  #splashScreen.finish .sp-hero{opacity:1;transform:translate(-50%,-50%) scale(1.08);filter:drop-shadow(0 0 16px rgba(98,223,125,.45))}
+  #splashScreen.finish .sp-hero-in{transform:rotateY(180deg)}
+
+  .sp-loader{width:min(260px,72vw)}
+  .sp-track{height:4px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+  .sp-track i{display:block;height:100%;width:0;border-radius:inherit;background:var(--accent-bright);position:relative;overflow:hidden}
+  .sp-track i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-100%);animation:sp-shine 1.3s linear infinite}
+  @keyframes sp-shine{to{transform:translateX(100%)}}
+  .sp-meta{display:flex;justify-content:space-between;align-items:baseline;margin-top:9px;font-size:.78rem;color:var(--muted)}
+  .sp-meta b{font:700 .78rem "IBM Plex Mono",ui-monospace,monospace;color:var(--accent-bright);font-variant-numeric:tabular-nums}
+
+  @media (prefers-reduced-motion:reduce){
+    .sp-card,.sp-shadow,.sp-track i::after{animation:none}
+    .sp-card{transform:translate(calc(var(--s)*var(--spw)*.3),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*4deg))}
+    .sp-hero,.sp-hero-in{transition-duration:.01s}
+  }
 </style>
 </head>
 <body>
-<div id="splashScreen" class="splash-overlay" aria-label="Memuat Remi Cekih">
-  <div class="splash-box">
-    <div class="splash-mark">♠</div>
-    <h2 class="splash-title">Remi Cekih</h2>
-    <p class="splash-sub">Menyiapkan ruang permainan...</p>
-    <div class="splash-progress"><i></i></div>
+<div id="splashScreen" class="splash-overlay" role="status" aria-label="Memuat Remi Cekih">
+  <div class="sp-stage" aria-hidden="true">
+    <div class="sp-shadow"></div>
+    <div class="sp-deck">
+      <i class="sp-card" style="--i:0"></i><i class="sp-card" style="--i:1"></i>
+      <i class="sp-card" style="--i:2"></i><i class="sp-card" style="--i:3"></i>
+      <i class="sp-card" style="--i:4"></i><i class="sp-card" style="--i:5"></i>
+      <i class="sp-card" style="--i:6"></i><i class="sp-card" style="--i:7"></i>
+    </div>
+    <div class="sp-hero">
+      <div class="sp-hero-in">
+        <span class="sp-face sp-back"></span>
+        <span class="sp-face sp-front" id="spFront"></span>
+      </div>
+    </div>
+  </div>
+  <h2 class="splash-title">Remi Cekih</h2>
+  <div class="sp-loader">
+    <div class="sp-track"><i id="spFill"></i></div>
+    <div class="sp-meta"><span id="spMsg">Mengocok kartu...</span><b id="spPct">0%</b></div>
   </div>
 </div>
 
@@ -3381,12 +3464,54 @@ let _roomSplashShownAt = 0, _roomSplashTimer = null;
 function initWebSplash() {
   const sp = $('splashScreen');
   if (!sp) return;
+  const MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 1800;
+  const MAX_MS = 5000;
+  const STEPS = [[35, 'Mengocok kartu...'], [70, 'Menyiapkan meja...'], [101, 'Membagikan kartu...']];
+  const fill = $('spFill'), pctEl = $('spPct'), msgEl = $('spMsg');
+
+  sp.classList.remove('sembunyi', 'finish');
+  sp.style.display = '';
+  fill.style.width = '0%'; pctEl.textContent = '0%'; msgEl.textContent = STEPS[0][1];
+  try { $('spFront').innerHTML = art({ id: 'AS', rank: 14, suit: 'S' }); } catch { $('spFront').textContent = '♠'; }
+
+  let ready = false, finishAt = 0, stopped = false, last = -1;
+  const onReady = () => { ready = true; };
+  const fontsP = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const loadP = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => addEventListener('load', r, { once: true }));
+  Promise.all([fontsP, loadP]).then(onReady, onReady);
+
   const hide = () => {
+    if (stopped) return;
+    stopped = true;
     sp.classList.add('sembunyi');
-    setTimeout(() => { sp.style.display = 'none'; }, 300);
+    setTimeout(() => { sp.style.display = 'none'; }, 480);
   };
-  const t = setTimeout(hide, 950);
-  sp.addEventListener('click', () => { clearTimeout(t); hide(); }, { once: true });
+  sp.onclick = hide;
+
+  const t0 = performance.now();
+  const tick = (now) => {
+    if (stopped) return;
+    const el = now - t0;
+    if (!finishAt && ((ready && el >= MIN_MS) || el >= MAX_MS)) finishAt = now;
+    const p = finishAt
+      ? 90 + 10 * Math.min(1, (now - finishAt) / 250)
+      : 90 * (1 - Math.pow(1 - Math.min(1, el / MIN_MS), 2));
+    const v = Math.round(p);
+    if (v !== last) {
+      last = v;
+      fill.style.width = v + '%';
+      pctEl.textContent = v + '%';
+      msgEl.textContent = STEPS.find((s) => v < s[0])[1];
+    }
+    if (p >= 100) {
+      msgEl.textContent = 'Siap main!';
+      sp.classList.add('finish');
+      setTimeout(hide, 1150);
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 initWebSplash();
 
