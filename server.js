@@ -12,6 +12,7 @@ const TURN_MS = 30000;
 const rooms = new Map();
 const SERVER_BOOT_ID = crypto.randomBytes(6).toString('hex');
 let _shuttingDown = false;
+const ADMIN_PIN = process.env.ADMIN_PIN || '252004';
 let _rtcEpochSeq = 1;
 const nextRtcEpoch = () => ++_rtcEpochSeq;
 
@@ -1138,6 +1139,37 @@ function handleMessage(ws, raw) {
   }
   if (!m || typeof m !== 'object') return;
   if (m.t === 'ping') { try { if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"pong"}'); } catch {} return; }
+  if (m.t === 'admin_update') {
+    const nm = String(m.name || '').trim();
+    const pin = String(m.pin || '').trim();
+    if (nm !== 'AdminYGY' || pin !== ADMIN_PIN) {
+      try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg: 'PIN Admin salah!' })); } catch {}
+      return;
+    }
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      clearRoomTimers(room);
+      if (room.phase === 'play' && room.deadline) {
+        room.pausedRemainingMs = Math.max(5000, room.deadline - now);
+      }
+      room.updatePaused = true;
+    }
+    saveRoomsSnapshot();
+    const payload = JSON.stringify({ t: 'update_countdown', seconds: 10, msg: 'Pembaruan sedang berlangsung' });
+    let count = 0;
+    for (const client of wss.clients) {
+      if (client !== ws && client.readyState === WebSocket.OPEN) {
+        count++;
+        try { client.send(payload); } catch {}
+      }
+    }
+    try {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: 'notice', msg: `Jeda & hitung mundur 10 detik dikirim ke ${count} pemain. Silakan upload update sekarang!` }));
+      }
+    } catch {}
+    return;
+  }
   const PAUSABLE_ACTIONS = new Set(['draw', 'take', 'meld', 'discard', 'overflow_discard', 'close', 'ready', 'fill_bots', 'kick_bot', 'pick_seat', 'rematch']);
   if (_shuttingDown && PAUSABLE_ACTIONS.has(m.t)) {
     try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg: 'Permainan dijeda sementara karena pembaruan sedang berlangsung.' })); } catch {}
