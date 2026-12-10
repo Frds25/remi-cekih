@@ -680,7 +680,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
 }
 
 function tryBotClose(room, cur, pIdx) {
-  if (room.lock || cur.hand.length < 1 || cur.hand.length > 8) return false;
+  if (cur.hand.length < 1 || cur.hand.length > 8) return false;
   const needSeri = game.needSeriToClose(cur);
   let best = null;
 
@@ -789,23 +789,7 @@ function scheduleBotIfNeeded(room) {
         return;
       }
 
-      for (let i = cur.hand.length - 1; i >= 0; i--) {
-        if (cur.hand.length <= 2) break;
-        const card = cur.hand[i];
-        if (card.rank === 0) continue; // Bot tidak boleh menyambung Joker ke kombinasi meja
-        for (const pl of room.players) {
-          for (const m of pl.melds) {
-            if (game.isMeld([...m, card]) && (game.isSeriMeld([...m, card]) || game.hasSeri(cur))) {
-              m.push(card);
-              cur.hand.splice(i, 1);
-              room.log = `${cur.name} menyambung ${game.formatCard(card)} ke kombinasi ${pl.name}.`;
-              broadcast(room);
-              scheduleBotIfNeeded(room);
-              return;
-            }
-          }
-        }
-      }
+
 
       if (tryBotClose(room, cur, room.turn)) return;
 
@@ -1519,31 +1503,7 @@ function handleMessage(ws, raw) {
   }
 
   if (m.t === 'extend') {
-    if (room.step !== 'act') return err(p, 'Tarik kartu terlebih dahulu sebelum menyambung.');
-    const ownerIdx = Number(m.owner);
-    const meldIdx = Number(m.meld);
-    if (!Number.isInteger(ownerIdx) || ownerIdx < 0 || ownerIdx >= room.players.length) {
-      return err(p, 'Pemilik kombinasi tidak valid.');
-    }
-    const owner = room.players[ownerIdx];
-    if (!owner || !Number.isInteger(meldIdx) || meldIdx < 0 || meldIdx >= owner.melds.length) {
-      return err(p, 'Kombinasi meja tidak ditemukan.');
-    }
-    const card = typeof m.id === 'string' ? p.hand.find((c) => c.id === m.id) : null;
-    if (!card) return err(p, 'Kartu tidak ada di tangan.');
-    if (!game.hasSeri(p) && !game.isSeriMeld(owner.melds[meldIdx])) {
-      return err(p, 'Kamu harus punya Seri dulu sebelum menyambung ke Tris.');
-    }
-    const candidate = [...owner.melds[meldIdx], card];
-    if (!game.isMeld(candidate)) return err(p, 'Kartu tersebut tidak bisa disambungkan ke kombinasi itu.');
-    if (p.hand.length <= 2) return err(p, 'Sisakan minimal 2 kartu di tangan (1 untuk dibuang, 1 tetap di tangan).');
-
-    p.hand = p.hand.filter((c) => c.id !== m.id);
-    owner.melds[meldIdx].push(card);
-    if (p.cekih && !game.isCekihHandValid(p)) p.cekih = false;
-    room.log = `${p.name} menyambung ${game.formatCard(card)} ke kombinasi ${owner.name}.`;
-    broadcast(room);
-    return;
+    return err(p, 'Kombinasi yang sudah turun di meja tidak dapat disambung lagi.');
   }
 
   if (m.t === 'discard') {
