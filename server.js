@@ -14,18 +14,25 @@ let _rtcEpochSeq = 1;
 const nextRtcEpoch = () => ++_rtcEpochSeq;
 
 function getRtcConfig() {
-  const defaultIce = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' }
-  ];
   if (process.env.RTC_ICE_SERVERS_JSON) {
     try {
       const parsed = JSON.parse(process.env.RTC_ICE_SERVERS_JSON);
       if (Array.isArray(parsed) && parsed.length) return { iceServers: parsed, iceCandidatePoolSize: 4 };
     } catch {}
   }
-  const iceServers = [...defaultIce];
+  const iceServers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    {
+      urls: [
+        'turn:free.expressturn.com:3478',
+        'turn:free.expressturn.com:3478?transport=tcp'
+      ],
+      username: process.env.TURN_USERNAME || '000000002112301789',
+      credential: process.env.TURN_CREDENTIAL || 'HsWldrBivHMAEtF1lHwrgnPScdM='
+    }
+  ];
   if (process.env.TURN_URLS) {
     const urls = process.env.TURN_URLS.split(',').map((s) => s.trim()).filter(Boolean);
     if (urls.length) {
