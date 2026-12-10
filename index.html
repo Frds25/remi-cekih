@@ -886,12 +886,20 @@
     color: #9af6bb; border-color: rgba(84, 233, 138, 0.36);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
-  #lobbyTopBox .skor-tabel { width: 100%; border-collapse: separate; border-spacing: 0 4px; }
+  #lobbyTopBox .skor-tabel { width: 100%; border-collapse: separate; border-spacing: 0 4px; table-layout: fixed; }
   #lobbyTopBox .skor-tabel thead th {
     font-size: .67rem; text-transform: uppercase; letter-spacing: .5px;
-    color: var(--muted); padding: 3px 8px 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left;
+    color: var(--muted); padding: 4px 10px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
+  #lobbyTopBox .skor-tabel th:nth-child(1),
+  #lobbyTopBox .skor-tabel td:nth-child(1) { width: 38px; text-align: center; padding-left: 6px; padding-right: 6px; }
+  #lobbyTopBox .skor-tabel th:nth-child(2),
+  #lobbyTopBox .skor-tabel td:nth-child(2) { text-align: left; }
+  #lobbyTopBox .skor-tabel th:nth-child(3),
+  #lobbyTopBox .skor-tabel td:nth-child(3) { width: 78px; text-align: right; }
+  #lobbyTopBox .skor-tabel th:nth-child(4),
+  #lobbyTopBox .skor-tabel td:nth-child(4) { width: 74px; text-align: right; padding-right: 12px; }
   #lobbyTopBox .skor-tabel tbody tr {
     background: linear-gradient(135deg, rgba(31, 42, 34, 0.7), rgba(22, 29, 24, 0.85));
     transition: background .15s ease;
@@ -900,19 +908,23 @@
     background: linear-gradient(135deg, rgba(36, 52, 41, 0.85), rgba(25, 34, 28, 0.92));
   }
   #lobbyTopBox .skor-tabel tbody td {
-    padding: 7px 8px;
+    padding: 8px 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   }
   #lobbyTopBox .skor-tabel tbody td:first-child {
     border-left: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 8px 0 0 8px; width: 32px; text-align: center;
+    border-radius: 8px 0 0 8px;
   }
   #lobbyTopBox .skor-tabel tbody td:last-child {
     border-right: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 0 8px 8px 0;
     font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 700;
   }
+  #topPemainBox .skor-tabel th:nth-child(1),
+  #topPemainBox .skor-tabel td:nth-child(1) { width: 34px; text-align: center; }
+  #topPemainBox .skor-tabel th:nth-child(2),
+  #topPemainBox .skor-tabel td:nth-child(2) { text-align: left; }
   #lobbyTopBox .skor-tabel tbody tr:nth-child(1) td:first-child b { color: #fbbf24; }
   #lobbyTopBox .skor-tabel tbody tr:nth-child(2) td:first-child b { color: #e2e8f0; }
   #lobbyTopBox .skor-tabel tbody tr:nth-child(3) td:first-child b { color: #f59e0b; }
