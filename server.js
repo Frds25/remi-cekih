@@ -232,6 +232,7 @@ function clearRoomTimers(room) {
   clearTimeout(room.botCekihTimer);
   clearTimeout(room.nextRoundTimer);
   clearTimeout(room.emptyCleanupTimer);
+  room.dealUntil = 0;
   if (Array.isArray(room.players)) {
     room.players.forEach((pl) => { if (pl) clearTimeout(pl.lobbyDisconnectTimer); });
   }
@@ -290,6 +291,7 @@ function broadcast(room) {
       discard: room.discard,
       deadCards: room.deadCards,
       deadline: room.deadline,
+      dealRemainingMs: room.phase === 'play' && room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0,
       turnMs: room.turnMs,
       targetScore: room.targetScore,
       isHost: !!(p.token && p.token === room.hostToken),
@@ -324,6 +326,7 @@ function broadcast(room) {
           discard: room.discard,
           deadCards: room.deadCards,
           deadline: room.deadline,
+          dealRemainingMs: room.phase === 'play' && room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0,
           turnMs: room.turnMs,
           targetScore: room.targetScore,
           isHost: false,
@@ -395,7 +398,7 @@ function startRound(room, starterIdx = 0) {
     }
   }
   room.players[room.turn].hand.push(room.deck.pop());
-  const DEAL_ANIM_MS = 3150;
+  const DEAL_ANIM_MS = 3800;
   room.dealUntil = Date.now() + DEAL_ANIM_MS;
   room.deadline = room.dealUntil + (room.turnMs || TURN_MS);
   room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
@@ -713,10 +716,11 @@ function scheduleBotIfNeeded(room) {
   if (!cur || !cur.isBot) return;
 
   const waitDeal = room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0;
-  const botDelay = waitDeal > 0 ? waitDeal + 450 : 550;
+  const botDelay = waitDeal > 0 ? waitDeal + 500 : 550;
   room.botTimer = setTimeout(() => {
     try {
     if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
+    if (room.dealUntil && Date.now() < room.dealUntil) { scheduleBotIfNeeded(room); return; }
 
     if (room.step === 'overflow') {
       performOverflowDiscard(room, room.turn, 0);
@@ -1652,6 +1656,7 @@ setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     if (room.phase !== 'play' || !room.deadline || now < room.deadline) continue;
+    if (room.dealUntil && now < room.dealUntil) continue;
     const cur = room.players[room.turn];
     if (!cur) continue;
     if (cur.isBot && now < room.deadline + 3000) continue;
