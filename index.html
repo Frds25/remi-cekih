@@ -6749,7 +6749,7 @@ const INSTALL_DISMISS_KEY = 'remi_install_dismissed_at';
 
 function isStandalonePwa() {
   try {
-    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    return /RemiCekihApp/i.test(navigator.userAgent || '') || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   } catch { return false; }
 }
 
@@ -6779,7 +6779,7 @@ function bukaInstallModal() {
   if (isStandalonePwa()) return;
   const modal = $('installModal');
   if (!modal) return;
-  const { isInApp, isIos } = getInstallEnv();
+  const { isInApp, isIos, isAndroid } = getInstallEnv();
   const hasNative = !!_deferredInstallPrompt;
 
   let bodyHTML = '';
@@ -6794,13 +6794,20 @@ function bukaInstallModal() {
     bodyHTML = `<div class="install-steps">
       <div class="install-step-row"><span class="install-step-num">✓</span><span>Pasang <b>Remi Cekih</b> ke layar utama untuk tampilan layar penuh tanpa bar browser dan akses sekali ketuk.</span></div>
     </div>
-    <div class="install-hint-note">Khusus HP Xiaomi/Oppo/Vivo: jika ikon belum muncul setelah dipasang, aktifkan izin <b>Pintasan layar utama</b> di pengaturan aplikasi Chrome.</div>`;
-    primaryBtnHTML = `<button type="button" class="btn utama" id="bInstallNow">Pasang Sekarang</button>`;
+    <div class="install-hint-note">Khusus HP Xiaomi/Oppo/Vivo: jika ikon tidak muncul atau gagal pasang dari browser, gunakan tombol <b>Download APK</b> di bawah.</div>`;
+    primaryBtnHTML = (isAndroid ? `<a class="btn" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Download APK</a>` : '') + `<button type="button" class="btn utama" id="bInstallNow">Pasang Sekarang</button>`;
   } else if (isIos) {
     bodyHTML = `<div class="install-steps">
       <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>Share (⬆)</b> di bagian bawah atau atas layar <b>Safari</b>.</span></div>
       <div class="install-step-row"><span class="install-step-num">2</span><span>Gulir lalu pilih <b>"Tambah ke Layar Utama" (Add to Home Screen)</b>, kemudian tekan <b>Tambah</b>.</span></div>
     </div>`;
+  } else if (isAndroid) {
+    bodyHTML = `<div class="install-steps">
+      <div class="install-step-row"><span class="install-step-num">1</span><span>Tekan tombol <b>Download APK</b> di bawah untuk mengunduh aplikasi Android <b>RemiCekih.apk</b>.</span></div>
+      <div class="install-step-row"><span class="install-step-num">2</span><span>Buka file <b>RemiCekih.apk</b> yang selesai diunduh lalu tekan <b>Instal</b> (izinkan pasang aplikasi dari sumber ini jika diminta).</span></div>
+    </div>
+    <div class="install-hint-note">Atau lewat Chrome: ketuk ikon <b>titik tiga (⋮)</b> lalu pilih <b>Tambahkan ke layar utama</b>.</div>`;
+    primaryBtnHTML = `<a class="btn utama" href="/RemiCekih.apk" download="RemiCekih.apk" style="text-decoration:none">Download APK</a>`;
   } else {
     bodyHTML = `<div class="install-steps">
       <div class="install-step-row"><span class="install-step-num">1</span><span>Ketuk ikon <b>titik tiga (⋮)</b> di pojok kanan atas Chrome (atau ikon install di kolom alamat Desktop).</span></div>
