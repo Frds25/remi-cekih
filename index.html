@@ -4693,13 +4693,13 @@ function sambungWS(onOpenFn) {
               handItems.forEach((item, idx) => {
                 setTimeout(() => {
                   terbangKartu(item.card, item.pt, oldDiscardBoxPt, {
-                    duration: 240, highlight: true,
-                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.16, scale1: 0.92, arc: 34
+                    duration: 400, highlight: true,
+                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.16, scale1: 0.92, arc: 36
                   });
-                }, idx * 45);
+                }, idx * 75);
               });
             }
-            const baseDelay = handItems.length > 0 ? (210 + (handItems.length - 1) * 45) : 0;
+            const baseDelay = handItems.length > 0 ? (340 + (handItems.length - 1) * 75) : 0;
             reversedTaken.forEach((item, idx) => {
               const isInMeld = meldCardIds.has(item.card.id);
               const handCardEl = (!isInMeld && takerIdx === S.me)
@@ -4712,17 +4712,17 @@ function sambungWS(onOpenFn) {
               const targetRot = handCardEl ? (parseFloat(handCardEl.style.getPropertyValue('--rot')) || 0) : 0;
               setTimeout(() => {
                 terbangKartu(item.card, item.pt, destPt, {
-                  duration: 340,
-                  holdMs: isInMeld ? 120 : 0,
+                  duration: 540,
+                  holdMs: isInMeld ? 180 : 0,
                   highlight: true,
                   rot0: ((idx % 3) - 1) * 5,
                   rot1: targetRot,
                   scale0: 1.14,
                   scale1: isInMeld ? (takerIdx === S.me ? 0.96 : 0.88) : (takerIdx === S.me ? 1 : 0.85),
-                  arc: 28,
+                  arc: 30,
                   onLand: () => { if (handCardEl) handCardEl.style.opacity = ''; }
                 });
-              }, baseDelay + idx * 65);
+              }, baseDelay + idx * 105);
             });
             bunyi('tarik');
           } else if (isDeckDraw) {
