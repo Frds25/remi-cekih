@@ -136,7 +136,7 @@
   }
   #waktu:empty { display: none; }
   #waktu.kritis { background: rgba(220, 38, 38, 0.2); border-color: var(--danger-soft); color: #fca5a5; }
-  #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar {
+  #bSuara, #bMic, #bBantuan, #bKeluar {
     height: clamp(28px, 3.5vh, 32px);
     border-radius: 8px; border: 1px solid var(--border-strong);
     background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .76rem;
@@ -145,13 +145,12 @@
     white-space: nowrap; flex: none;
   }
   #bSuara, #bMic, #bBantuan { width: clamp(28px, 3.5vh, 32px); padding: 0; }
-  #bUrut { padding: 0 10px; font-size: .74rem; }
   #bBantuan { font-size: .86rem; }
   #bKeluar { padding: 0 11px; font-size: .74rem; color: var(--danger-soft); }
-  #bUrut:hover:not(:disabled), #bSuara:hover:not(:disabled), #bMic:hover:not(:disabled), #bBantuan:hover {
+  #bSuara:hover:not(:disabled), #bMic:hover:not(:disabled), #bBantuan:hover {
     background: var(--border); border-color: var(--muted);
   }
-  #bUrut:disabled, #bMic:disabled { opacity: .38; cursor: default; }
+  #bMic:disabled { opacity: .38; cursor: default; }
   #bMic.mic-on {
     background: rgba(98, 223, 125, 0.16); border-color: var(--accent-bright); color: var(--accent-bright);
   }
@@ -1051,9 +1050,8 @@
     .kanan-atas { order: 2; margin-left: auto; }
     #log { order: 3; flex: 1 0 100%; font-size: .7rem; padding: 3px 7px; -webkit-line-clamp: 1; }
     h1 { font-size: .9rem; }
-    #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar { height: 26px; font-size: .7rem; }
+    #bSuara, #bMic, #bBantuan, #bKeluar { height: 26px; font-size: .7rem; }
     #bSuara, #bMic, #bBantuan { width: 26px; }
-    #bUrut { padding: 0 7px; }
 
     /* Lobby mobile portrait */
     .lobby-nav {
@@ -1164,7 +1162,7 @@
       border-radius: 6px;
       text-align: center;
     }
-    #aksi .btn.util { padding: 3px 3px; font-size: .67rem; min-height: 26px; }
+    #aksi .btn.util { grid-column: 1 / -1; padding: 3px 6px; font-size: .69rem; min-height: 26px; }
     #petunjuk { font-size: .65rem; white-space: nowrap; text-overflow: ellipsis; }
   }
 
@@ -1182,9 +1180,8 @@
     #log { order: 0; flex: 1 1 auto; font-size: .68rem; padding: 2px 8px; -webkit-line-clamp: 1; }
     .kanan-atas { order: 0; }
     #waktu { font-size: .68rem; padding: 2px 7px; min-width: 48px; }
-    #bUrut, #bSuara, #bMic, #bBantuan, #bKeluar { height: 24px; font-size: .68rem; }
+    #bSuara, #bMic, #bBantuan, #bKeluar { height: 24px; font-size: .68rem; }
     #bSuara, #bMic, #bBantuan { width: 24px; }
-    #bUrut { padding: 0 6px; }
 
     #felt {
       border-width: 3px; border-radius: 12px;
@@ -1691,6 +1688,8 @@
     <button class="btn" id="bDiscard">Buang</button>
     <button class="btn emas" id="bToom">Tutup</button>
     <button class="btn cekih" id="bCekih">CEKIH!</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" class="btn util" id="bUrut" title="Rapikan kartu tangan otomatis (Seri / Angka)">⇅ Seri</button>
   </div>
   <div id="petunjuk" class="kecil"></div>
 </div>
@@ -4786,7 +4785,6 @@ function render() {
     </div>`;
     $('pusat').innerHTML = `<div class="deckrow">
         <div class="tumpuk ${bisaTarikDeck ? 'bisa-tarik' : ''}" title="${bisaTarikDeck ? 'Klik untuk ambil kartu dari Deck' : 'Tumpukan Deck'}"><i class="mb"></i><i class="mb"></i><i class="mb"></i><b>DECK • ${S.deck}</b></div>
-        ${!isSpec ? `<button type="button" class="btn-mini" id="bUrut" title="Rapikan kartu tangan otomatis (Seri / Angka)" ${isOverflow ? 'disabled' : ''}>${autoDir === 'angka' ? '⇅ Angka' : '⇅ Seri'}</button>` : ''}
         ${deadHTML}
       </div>
       <div class="ular-wrap">
@@ -4833,7 +4831,7 @@ function render() {
   } else if (specBar) {
     specBar.style.display = 'none';
   }
-  if ($('bUrut')) $('bUrut').disabled = isSpec || isOverflow;
+  if ($('bUrut')) { $('bUrut').disabled = isSpec || isOverflow; $('bUrut').textContent = autoDir === 'angka' ? '⇅ Angka' : '⇅ Seri'; }
   $('bDeck').disabled = !draw;
   $('bBuang').disabled = !(draw && S.discard.length > 0);
   $('bBuang').textContent = depth ? `Buangan (${depth})` : 'Buangan';
