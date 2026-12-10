@@ -1,9 +1,17 @@
-const CACHE_NAME = 'remi-cekih-v36';
-const STATIC_ASSETS = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE_NAME = 'remi-cekih-v37';
+const STATIC_ASSETS = ['/', '/manifest.json?v=37', '/icon-192.png?v=37', '/icon-512.png?v=37'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        STATIC_ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    ).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -24,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first agar update game dari server selalu langsung masuk
+  // Network-first agar update game dan ikon dari server selalu langsung masuk
   event.respondWith(
     fetch(req)
       .then((res) => {
