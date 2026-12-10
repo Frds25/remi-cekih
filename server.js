@@ -1061,7 +1061,7 @@ function handleMessage(ws, raw) {
   }
 
   if (m.t === 'join') {
-    if (ws._room) detachSocketFromRoom(ws);
+    if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws, 'leave');
 
     const mode = m.mode === 'join' ? 'join' : 'create';
     const cleanRoom = String(m.room || '')
