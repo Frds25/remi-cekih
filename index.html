@@ -1686,20 +1686,21 @@
     --n:7;--s:1;
     position:absolute;inset:0;z-index:var(--i);
     border-radius:calc(var(--spw)*.08);
-    filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));
-    transform:translateY(calc(var(--i)*-1.1px));
+    box-shadow:0 2px 5px rgba(0,0,0,.42),inset 0 0 0 3px #7f1d1d,inset 0 0 0 4px rgba(255,255,255,.22);
+    transform:translate3d(0,calc(var(--i)*-1.1px),0);
     transition:opacity .25s ease;
     will-change:transform,opacity;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
     animation:sp-shuffle 1.85s cubic-bezier(.45,.05,.3,1) infinite;
     animation-delay:calc((var(--n) - var(--i))*-42ms);
   }
   .sp-card:nth-child(odd){--s:-1}
   @keyframes sp-shuffle{
-    0%,6%   {transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
-    26%     {transform:translate(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px)) rotate(calc(var(--s)*9deg))}
-    50%     {transform:translate(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px - 5px)) rotate(calc(var(--s)*9deg))}
-    72%     {transform:translate(calc(var(--s)*var(--spw)*.16),calc(var(--i)*-1.1px - 26px)) rotate(calc(var(--s)*3deg))}
-    86%,100%{transform:translate(0,calc(var(--i)*-1.1px)) rotate(0)}
+    0%,6%   {transform:translate3d(0,calc(var(--i)*-1.1px),0) rotate(0)}
+    26%     {transform:translate3d(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px),0) rotate(calc(var(--s)*9deg))}
+    50%     {transform:translate3d(calc(var(--s)*var(--spw)*1.1),calc(var(--i)*-1.1px - 5px),0) rotate(calc(var(--s)*9deg))}
+    72%     {transform:translate3d(calc(var(--s)*var(--spw)*.16),calc(var(--i)*-1.1px - 26px),0) rotate(calc(var(--s)*3deg))}
+    86%,100%{transform:translate3d(0,calc(var(--i)*-1.1px),0) rotate(0)}
   }
   .sp-shadow{position:absolute;left:50%;bottom:6%;width:calc(var(--spw)*1.1);height:calc(var(--spw)*.2);transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:sp-spread 1.85s cubic-bezier(.45,.05,.3,1) infinite}
   @keyframes sp-spread{
@@ -1727,6 +1728,7 @@
   .deal-shuffle-deck {
     position: fixed; left: 0; top: 0; pointer-events: none; z-index: 94;
     will-change: transform, opacity;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
     transition: transform .38s cubic-bezier(0.22, 1, 0.36, 1), opacity .2s ease;
   }
   .deal-shuffle-deck .sp-card {
@@ -1734,11 +1736,11 @@
     animation-delay: calc((var(--n) - var(--i)) * -28ms);
   }
   @keyframes deal-shuffle {
-    0%, 6%   { transform: translate(0, calc(var(--i) * -1.1px)) rotate(0deg); }
-    30%      { transform: translate(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px)) rotate(calc(var(--s) * 8deg)); }
-    56%      { transform: translate(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px - 5px)) rotate(calc(var(--s) * 8deg)); }
-    80%      { transform: translate(calc(var(--s) * var(--spw) * 0.16), calc(var(--i) * -1.1px - 22px)) rotate(calc(var(--s) * 2.5deg)); }
-    96%, 100%{ transform: translate(0, calc(var(--i) * -1.1px)) rotate(0deg); }
+    0%, 6%   { transform: translate3d(0, calc(var(--i) * -1.1px), 0) rotate(0deg); }
+    30%      { transform: translate3d(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px), 0) rotate(calc(var(--s) * 8deg)); }
+    56%      { transform: translate3d(calc(var(--s) * var(--spw) * 1.05), calc(var(--i) * -1.1px - 5px), 0) rotate(calc(var(--s) * 8deg)); }
+    80%      { transform: translate3d(calc(var(--s) * var(--spw) * 0.16), calc(var(--i) * -1.1px - 22px), 0) rotate(calc(var(--s) * 2.5deg)); }
+    96%, 100%{ transform: translate3d(0, calc(var(--i) * -1.1px), 0) rotate(0deg); }
   }
   .tumpuk { transition: transform .16s ease, opacity .22s ease; }
   .tumpuk.deal-hidden { opacity: 0 !important; pointer-events: none; }
@@ -2831,6 +2833,7 @@ function animasiBagiKartu(extraCardForMe = null) {
       document.querySelectorAll('#tangan .card.sedang-terbang').forEach((el) => {
         if (!hiddenHandIds.has(el.dataset.id)) el.classList.remove('sedang-terbang');
       });
+      render();
     }, 380);
   }, returnAt);
 
@@ -5120,21 +5123,24 @@ function render() {
     specBar.style.display = 'none';
   }
   if ($('bUrut')) { $('bUrut').disabled = isSpec || isOverflow; $('bUrut').textContent = autoDir === 'angka' ? '⇅ Angka' : '⇅ Seri'; }
-  $('bDeck').disabled = !draw;
-  $('bBuang').disabled = !(draw && S.discard.length > 0);
+  const dealBusy = !!hideAllHandsForDeal;
+  $('bDeck').disabled = dealBusy || !draw;
+  $('bBuang').disabled = dealBusy || !(draw && S.discard.length > 0);
   $('bBuang').textContent = depth ? `Buangan (${depth})` : 'Buangan';
-  $('bTurun').disabled = !(draw || act);
-  $('bDiscard').disabled = !(act || isOverflow);
+  $('bTurun').disabled = dealBusy || !(draw || act);
+  $('bDiscard').disabled = dealBusy || !(act || isOverflow);
   $('bDiscard').textContent = isOverflow ? 'Buang Kelebihan' : (onlyJokersLeft ? 'Lewati (Joker)' : 'Buang');
-  $('bToom').disabled = !((act && sp.toom) || (mp && mp.cekih && purpleSet.size > 0));
-  $('bCekih').disabled = !(act && mp && !mp.cekih && sp.cekih && !isOverflow);
+  $('bToom').disabled = dealBusy || !((act && sp.toom) || (mp && mp.cekih && purpleSet.size > 0));
+  $('bCekih').disabled = dealBusy || !(act && mp && !mp.cekih && sp.cekih && !isOverflow);
 
   $('bTurun').classList.toggle('siap', !!(act && S.hand.length > 7));
   $('bToom').classList.toggle('siap', !!(sp.toom || purpleSet.size > 0));
   $('bCekih').classList.toggle('siap', !!(act && mp && !mp.cekih && sp.cekih && !isOverflow));
   updateMicButtonUI();
 
-  if (isOverflow) {
+  if (dealBusy) {
+    $('petunjuk').textContent = 'Mengocok dan membagikan kartu...';
+  } else if (isOverflow) {
     $('petunjuk').textContent = `Kartu > 7 (${S.hand.length} kartu)! Pilih 1 kartu tertutup lalu klik "Buang Kelebihan" ke Kartu Mati (sisa ${S.hand.length - 7}).`;
   } else if (onlyJokersLeft) {
     $('petunjuk').textContent = 'Hanya tersisa Joker di tangan. Klik "Lewati (Joker)" untuk mengakhiri giliran.';
@@ -5204,7 +5210,7 @@ function syncSelectionUI() {
 }
 
 function tarikDariDeck() {
-  if (S.phase !== 'play' || S.turn !== S.me || S.step !== 'draw') return;
+  if (hideAllHandsForDeal || S.phase !== 'play' || S.turn !== S.me || S.step !== 'draw') return;
   const tumpukEl = document.querySelector('#pusat .tumpuk');
   if (tumpukEl) tumpukEl.classList.add('menarik');
   bunyi('klik');
@@ -5272,7 +5278,7 @@ function showDragGhost(cardObj, clientX, clientY) {
 }
 
 function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
-  if (S.phase !== 'play' || S.turn !== S.me) return;
+  if (hideAllHandsForDeal || S.phase !== 'play' || S.turn !== S.me) return;
   if (S.step === 'overflow') return pesan('Buang dulu kartu kelebihan yang tertutup.');
   if (S.step !== 'act') return pesan('Tarik kartu terlebih dahulu sebelum menyambung.');
   const { cw, ch } = getCardMetrics();
@@ -5286,7 +5292,7 @@ function sambungKartuById(cardId, ownerIdx, meldIdx, srcPt = null) {
 }
 
 function buangKartuById(chosenId, srcPt = null) {
-  if (S.phase !== 'play' || S.turn !== S.me) return;
+  if (hideAllHandsForDeal || S.phase !== 'play' || S.turn !== S.me) return;
   if (S.step !== 'act') return pesan('Tarik kartu dulu sebelum membuang.');
   const chosenCard = S.hand.find(c => c.id === chosenId);
   if (!chosenCard) return;
@@ -5384,7 +5390,7 @@ const EMPTY_DRAG_IMG = new Image();
 EMPTY_DRAG_IMG.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 $('tangan').addEventListener('dragstart', (e) => {
-  if (S.step === 'overflow') return;
+  if (hideAllHandsForDeal || S.step === 'overflow') { e.preventDefault(); return; }
   const b = e.target.closest('.card'); if (!b) return;
   dragId = b.dataset.id;
   dropPlan = null;
@@ -5474,7 +5480,7 @@ window.addEventListener('dragend', () => { if (dragId) { resetAllDragState(); re
 
 let touchStartX = 0, touchStartY = 0, isTouchDragging = false, touchDropTarget = null;
 $('tangan').addEventListener('touchstart', (e) => {
-  if (S.step === 'overflow' || e.touches.length !== 1) return;
+  if (hideAllHandsForDeal || S.step === 'overflow' || e.touches.length !== 1) return;
   const b = e.target.closest('.card'); if (!b) return;
   dragId = b.dataset.id;
   dropPlan = null;
