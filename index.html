@@ -4502,10 +4502,17 @@ function sambungWS(onOpenFn) {
       myClientId = m.id;
       if (m.bootId) {
         if (window._knownServerBootId && window._knownServerBootId !== m.bootId) {
+          window._newServerReady = true;
+          window._knownServerBootId = m.bootId;
           try { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()); } catch {}
+          if (window._countdownFinishedWaitingServer) {
+            restartWebUntukUpdate();
+            return;
+          }
           tampilUpdateCountdown(10, 'Pembaruan sedang berlangsung');
+        } else {
+          window._knownServerBootId = m.bootId;
         }
-        window._knownServerBootId = m.bootId;
       }
       if (m.rtcConfig && Array.isArray(m.rtcConfig.iceServers) && m.rtcConfig.iceServers.length) RTC_CFG.iceServers = m.rtcConfig.iceServers;
       if (Array.isArray(m.list)) { onlineUsers = m.list; renderOnlineLists(); }
@@ -6869,8 +6876,23 @@ render();
 
 // ---------- Notifikasi Update Otomatis & PWA Service Worker ----------
 let _updateCountdownTimer = null;
+function restartWebUntukUpdate() {
+  window._countdownFinishedWaitingServer = false;
+  let overlay = $('updateCountdownBanner');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'updateCountdownBanner';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(4,12,8,.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
+    document.body.appendChild(overlay);
+  }
+  overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">🔄</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Memulai Ulang Web...</div><div style="font-size:.84rem;opacity:.88">Menyambungkan kembali ke permainan...</div></div>`;
+  setTimeout(() => {
+    try { window.location.reload(); } catch { window.location.href = location.href; }
+  }, 200);
+}
+
 function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung') {
-  if (_updateCountdownTimer) return;
+  if (_updateCountdownTimer || window._countdownFinishedWaitingServer) return;
   let sisa = Math.max(1, Math.round(Number(seconds) || 10));
   let overlay = $('updateCountdownBanner');
   if (!overlay) {
@@ -6895,10 +6917,12 @@ function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung
     if (sisa <= 0) {
       clearInterval(_updateCountdownTimer);
       _updateCountdownTimer = null;
-      overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">🔄</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Memulai Ulang Web...</div><div style="font-size:.84rem;opacity:.88">Menyambungkan kembali ke permainan...</div></div>`;
-      setTimeout(() => {
-        try { window.location.reload(); } catch { window.location.href = location.href; }
-      }, 150);
+      if (window._newServerReady) {
+        restartWebUntukUpdate();
+        return;
+      }
+      window._countdownFinishedWaitingServer = true;
+      overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">⏳</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Menunggu Pembaruan Server...</div><div style="font-size:.84rem;opacity:.88;line-height:1.45">Permainan tetap dijeda aman. Web akan otomatis restart begitu server baru siap.</div></div>`;
       return;
     }
     renderOverlay();
@@ -6909,6 +6933,11 @@ if ('serviceWorker' in navigator) {
   let _hadSwController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!_hadSwController) { _hadSwController = true; return; }
+    window._newServerReady = true;
+    if (window._countdownFinishedWaitingServer) {
+      restartWebUntukUpdate();
+      return;
+    }
     tampilUpdateCountdown(10, 'Pembaruan aplikasi sedang berlangsung');
   });
   window.addEventListener('load', () => {
