@@ -4485,6 +4485,13 @@ function sambungWS(onOpenFn) {
     if (m.t === 'pong') return;
     if (m.t === 'presence_ack') {
       myClientId = m.id;
+      if (m.bootId) {
+        if (window._knownServerBootId && window._knownServerBootId !== m.bootId) {
+          try { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()); } catch {}
+          tampilUpdateCountdown(10, 'Pembaruan sedang berlangsung');
+        }
+        window._knownServerBootId = m.bootId;
+      }
       if (m.rtcConfig && Array.isArray(m.rtcConfig.iceServers) && m.rtcConfig.iceServers.length) RTC_CFG.iceServers = m.rtcConfig.iceServers;
       if (Array.isArray(m.list)) { onlineUsers = m.list; renderOnlineLists(); }
       if (Array.isArray(m.rooms)) { publicRooms = m.rooms; renderPublicRooms(); }
