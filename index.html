@@ -755,7 +755,7 @@
   }
 
   /* =========================================================
-     LOBBY — Clean Standard Game Lobby (App Shell + 2-Column)
+     LOBBY: Clean Standard Game Lobby (App Shell + 2-Column)
      ========================================================= */
   #masuk {
     position: fixed; inset: 0; z-index: 140;
@@ -1849,13 +1849,14 @@
 
       <div class="side-card" id="lobbyRulesCard">
         <div class="side-card-head">
-          <h3>Aturan Singkat</h3>
+          <h3>Aturan Main</h3>
           <span class="side-card-sub">4 Pemain</span>
         </div>
         <ul class="rules-quick">
-          <li><b>Seri &amp; Tris:</b> Seri Angka (2–10), Seri Raja (J–Q–K–A), atau Tris/Four. Maksimal 1 Joker per kombinasi.</li>
-          <li><b>Ambil Buangan:</b> Wajib menyertakan minimal 2 kartu non-Joker dari tangan.</li>
-          <li><b>Arah Cekih:</b> Berurutan P1 → P2 → P3 → P4 → P1 pada buangan terbaru.</li>
+          <li>Susun kartu jadi <b>Seri</b> (2–10 atau J–Q–K satu simbol) atau <b>Tris/Four</b> (angka sama). As cuma bisa masuk Tris/Four, dan tiap susunan maksimal 1 Joker.</li>
+          <li>Mau ambil kartu dari buangan? Harus langsung turun jadi susunan minimal bareng 2 kartu dari tangan, dan kalau belum punya Seri di meja, ambilannya wajib membentuk Seri.</li>
+          <li><b>Cekih</b> cuma aktif kalau sisa kartu di tangan minimal 3 kartu dan tinggal tunggu 1 kartu lagi. Siapa yang membuang kartu penutup Cekih bakal kena denda sesuai nilai kartu tutupan.</li>
+          <li>Ronde terus berjalan sampai ada pemain yang mencapai target skor (350, 400, atau 450 poin).</li>
         </ul>
       </div>
     </aside>
@@ -3313,7 +3314,7 @@ function attemptReconnect() {
   const wait = delays[Math.min(reconnectAttempts, delays.length - 1)];
   reconnectAttempts++;
   if (!autoRejoiningOnBoot) {
-    pesan(`Koneksi terputus — menyambung ulang (${reconnectAttempts})...`, true);
+    pesan(`Koneksi terputus, menyambung ulang (${reconnectAttempts})...`, true);
   }
   reconnectTimer = setTimeout(() => {
     if (!ws && sessionInfo && !manualLeave) {
@@ -4463,7 +4464,7 @@ function render() {
   const myMelds = (!isSpec && mp) ? mp.melds : [];
   const selectedSingleCard = (mine && S.step === 'act' && sel.size === 1) ? S.hand.find(c => c.id === [...sel][0]) : null;
 
-  $('log').textContent = S.code ? `${isSpec ? '👁 Menonton ' : ''}Meja ${S.code} • Ronde ${S.round || 0} — ${S.log}` : S.log;
+  $('log').textContent = S.code ? `${isSpec ? '👁 Menonton ' : ''}Meja ${S.code} • Ronde ${S.round || 0}: ${S.log}` : S.log;
 
   for (let i = 0; i < 4; i++) {
     const rel = (i - me + 4) % 4; if (!rel) continue;
@@ -4769,7 +4770,7 @@ function render() {
     const deadCardsHTML = deadList.length
       ? deadList.map((c) => face(c, 'mini', `title="Kartu Mati: ${fmtCard(c)}"`)).join('')
       : '<span class="kartu-mati-kosong">Kosong</span>';
-    const deadHTML = `<div class="kartu-mati-box" title="Kartu Mati — tidak dapat digunakan oleh seluruh pemain">
+    const deadHTML = `<div class="kartu-mati-box" title="Kartu Mati: tidak dapat digunakan oleh seluruh pemain">
       <div class="kartu-mati-header">Kartu Mati <span>${deadList.length}</span></div>
       <div class="kartu-mati-row ${deadList.length > 4 ? 'padat' : ''}">${deadCardsHTML}</div>
     </div>`;
@@ -5811,7 +5812,7 @@ function tampilModalHasil() {
       </div>`;
     }).join('');
 
-    shareSummaryText = `Remi Cekih (Meja ${S.code || '-'}) — Juara: ${S.matchWinner.name} (${S.matchWinner.score} poin, Ronde ${sum.round})\n` +
+    shareSummaryText = `Remi Cekih (Meja ${S.code || '-'}) • Juara: ${S.matchWinner.name} (${S.matchWinner.score} poin, Ronde ${sum.round})\n` +
       ranked.map((pl, i) => `#${i + 1} ${pl.name}: ${pl.newScore} poin`).join('\n');
 
     victoryHTML = `
