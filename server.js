@@ -322,7 +322,7 @@ function saveRoomsSnapshot() {
         log: room.log || '',
         roundSummary: room.roundSummary || null,
         matchWinner: room.matchWinner || null,
-        remainingDeadlineMs: (room.phase === 'play' && room.deadline) ? Math.max(5000, room.deadline - now) : 0,
+        remainingDeadlineMs: (room.phase === 'play') ? (room.updatePaused && room.pausedRemainingMs ? room.pausedRemainingMs : (room.deadline ? Math.max(5000, room.deadline - now) : 0)) : 0,
         players: room.players.map((pl) => pl ? {
           name: pl.name,
           originalName: pl.originalName || pl.name,
