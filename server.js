@@ -929,12 +929,21 @@ function handleMessage(ws, raw) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'ping') { try { if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"pong"}'); } catch {} return; }
 
+  const sanitizeStats = (st) => (st && typeof st === 'object') ? {
+    roundsPlayed: Math.max(0, Number(st.roundsPlayed) || 0),
+    wins: Math.max(0, Number(st.wins) || 0),
+    cekih: Math.max(0, Number(st.cekih) || 0),
+    ngetoom: Math.max(0, Number(st.ngetoom) || 0),
+    bestScore: Number(st.bestScore) || 0
+  } : null;
+
   if (m.t === 'presence_hello') {
     const cleanName = String(m.name || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
     const cleanDev = String(m.device || 'Perangkat').trim().replace(/[\r\n\t]/g, '').slice(0, 32) || 'Perangkat';
     const cleanAvatar = sanitizeAvatar(m.avatar);
-    ws._presence = { id: ws._clientId, name: cleanName, device: cleanDev, avatar: cleanAvatar };
-    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, m.stats);
+    const cleanStats = sanitizeStats(m.stats);
+    ws._presence = { id: ws._clientId, name: cleanName, device: cleanDev, avatar: cleanAvatar, stats: cleanStats };
+    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, cleanStats);
     broadcastPresence();
     return;
   }
@@ -942,15 +951,18 @@ function handleMessage(ws, raw) {
   if (m.t === 'sync_profile') {
     const cleanName = String(m.name || (ws._presence && ws._presence.name) || '').trim().replace(/[\r\n\t]/g, '').slice(0, 14);
     const cleanAvatar = sanitizeAvatar(m.avatar);
+    const cleanStats = sanitizeStats(m.stats);
     if (ws._presence) {
       if (cleanName) ws._presence.name = cleanName;
       if (m.avatar !== undefined) ws._presence.avatar = cleanAvatar;
+      if (cleanStats) ws._presence.stats = cleanStats;
     }
-    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, m.stats);
+    if (cleanName) upsertProfile(cleanName, m.avatar !== undefined ? cleanAvatar : undefined, cleanStats);
     if (ws._player && !ws._player.isBot && m.avatar !== undefined) {
       ws._player.avatar = cleanAvatar;
       if (ws._room) broadcast(ws._room);
     }
+    broadcastPresence();
     return;
   }
 
@@ -1704,13 +1716,25 @@ function getOnlineUsersList() {
     const hasName = cleanName.length > 0;
     const label = hasName ? cleanName : device;
     const status = client._spectateRoom ? 'spectating' : (r ? (r.phase === 'lobby' ? 'waiting' : 'playing') : 'lobby');
+    const lb = cleanName ? leaderboard.get(cleanName.toLowerCase()) : null;
+    const avatar = (pl && !pl.isBot && pl.avatar) ? pl.avatar : (pres.avatar || (lb && lb.avatar) || '');
+    const pStats = pres.stats || {};
+    const stats = {
+      roundsPlayed: Math.max((lb && lb.roundsPlayed) || 0, pStats.roundsPlayed || 0),
+      wins: Math.max((lb && lb.wins) || 0, pStats.wins || 0),
+      cekih: Math.max((lb && lb.cekih) || 0, pStats.cekih || 0),
+      ngetoom: Math.max((lb && lb.ngetoom) || 0, pStats.ngetoom || 0),
+      bestScore: Math.max((lb && lb.bestScore) || 0, pStats.bestScore || 0)
+    };
     list.push({
       id: client._clientId,
       label,
       hasName,
       device,
       status,
-      roomCode: r ? r.code : null
+      roomCode: r ? r.code : null,
+      avatar,
+      stats
     });
   }
   const rank = { lobby: 0, waiting: 1, playing: 2 };
