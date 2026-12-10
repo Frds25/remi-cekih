@@ -1675,6 +1675,24 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(data);
     });
+  } else if (reqPath === '/RemiCekih.apk') {
+    const apkPath = path.join(__dirname, 'RemiCekih.apk');
+    if (fs.existsSync(apkPath)) {
+      const stat = fs.statSync(apkPath);
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="RemiCekih.apk"',
+        'Content-Length': stat.size,
+        'Cache-Control': 'no-cache'
+      });
+      fs.createReadStream(apkPath).pipe(res);
+    } else {
+      res.writeHead(302, {
+        'Location': 'https://github.com/Frds25/remi-cekih-main/releases/latest/download/RemiCekih.apk',
+        'Cache-Control': 'no-cache'
+      });
+      res.end();
+    }
   } else if (reqPath === '/icon-192.png' || reqPath === '/icon-512.png' || reqPath === '/favicon.ico') {
     const fileName = reqPath === '/favicon.ico' ? 'icon-192.png' : reqPath.slice(1);
     fs.readFile(path.join(__dirname, fileName), (errRead, data) => {
