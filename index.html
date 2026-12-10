@@ -2245,13 +2245,13 @@
 
         <div class="lobby-tabs" role="tablist">
           <button type="button" class="lobby-tab aktif" id="tabOnline" role="tab" aria-selected="true">Main Online</button>
-          <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">Solo vs 3 Bot</button>
+          <button type="button" class="lobby-tab" id="tabSolo" role="tab" aria-selected="false">vs AI</button>
         </div>
 
         <div id="paneOnline" class="lobby-mode-box">
           <div class="online-row">
             <label>Kode Meja
-              <input id="kode" maxlength="8" value="MEJA1" autocomplete="off">
+              <input id="kode" maxlength="8" value="" placeholder="Masukkan kode room" autocomplete="off">
             </label>
             <button type="button" class="btn" id="bAcakKode" title="Buat kode meja acak">Acak</button>
           </div>
@@ -2279,7 +2279,7 @@
         </div>
 
         <button type="submit" id="bMasukMain" class="btn utama" style="width:100%">Masuk / Buat Meja</button>
-        <button type="button" id="bBot" class="btn utama" style="width:100%;display:none">Mulai Solo vs 3 Bot</button>
+        <button type="button" id="bBot" class="btn utama" style="width:100%;display:none">Mulai vs AI</button>
       </form>
     </div>
 
@@ -2588,7 +2588,7 @@ initListbox();
 
 // ---------- Logika Lokal, Prioritas Seri & Susunan ----------
 let ws, sel = new Set(), depth = 0, selectedPurpleId = null, toast, bannerTimer, autoDir = 'seri', manualOrder = [], dragId = null, dropPlan = null;
-let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, lastPhase = 'lobby', myPendingDiscard = null, myPendingMelds = [];
+let prevHandIds = new Set(), lastDeckCount = 0, lastRound = 0, lastPhase = 'lobby', myPendingDiscard = null, myPendingMelds = [], myPendingTakeHand = [];
 let sessionInfo = null, manualLeave = false, reconnectTimer = null, reconnectAttempts = 0, autoRejoiningOnBoot = false, hasilDismissedRound = 0, revealTimer = null, revealInterval = null, pendingClearSel = false;
 const hiddenHandIds = new Set();
 let hideAllHandsForDeal = false, dealAnimSeq = 0, dealUnlockTimer = null;
@@ -4541,6 +4541,7 @@ function sambungWS(onOpenFn) {
       const oldMeldsCount = (S.players || []).map((p) => ((p && p.melds) || []).reduce((a, g) => a + g.length, 0));
       const oldSeatPts = [0, 1, 2, 3].map((i) => pusatRect(getSeatEl(i), cw, ch));
       const oldDeckPt = pusatRect(document.querySelector('#pusat .tumpuk') || $('pusat'), cw, ch);
+      const oldDiscardBoxPt = pusatRect(document.querySelector('#pusat .ular') || $('pusat'), cw, ch);
       const oldDiscardCardPts = oldDiscard.map((c) => {
         const el = document.querySelector(`#pusat .ular .card[data-id="${c.id}"]`) || document.querySelector(`#pusat .ular-history-cards .card[data-id="${c.id}"]`);
         return { card: c, pt: pusatRect(el || $('pusat'), cw, ch) };
@@ -4674,18 +4675,32 @@ function sambungWS(onOpenFn) {
             bunyi('buang');
           } else if (newDiscard.length < oldDiscard.length) {
             const takerIdx = S.turn;
+            const handItems = takerIdx === S.me ? myPendingTakeHand.slice() : [];
+            myPendingTakeHand = [];
             const takenItems = oldDiscardCardPts.slice(newDiscard.length);
+            const reversedTaken = takenItems.slice().reverse();
             const targetEl = takerIdx === S.me
               ? (document.querySelector('#melds .grup:last-child') || getSeatEl(takerIdx))
               : getSeatEl(takerIdx);
             const toPt = pusatRect(targetEl, cw, ch);
-            takenItems.forEach((item, idx) => {
+            if (handItems.length > 0) {
+              handItems.forEach((item, idx) => {
+                setTimeout(() => {
+                  terbangKartu(item.card, item.pt, oldDiscardBoxPt, {
+                    duration: 240, highlight: true,
+                    rot0: (idx - 1) * 4, rot1: 0, scale0: 1.16, scale1: 0.92, arc: 34
+                  });
+                }, idx * 45);
+              });
+            }
+            const baseDelay = handItems.length > 0 ? (210 + (handItems.length - 1) * 45) : 0;
+            reversedTaken.forEach((item, idx) => {
               setTimeout(() => {
                 terbangKartu(item.card, item.pt, toPt, {
-                  duration: 980, holdMs: 750, highlight: true,
-                  rot0: (idx - 1) * 7, rot1: 0, scale0: 1.05, scale1: takerIdx === S.me ? 0.96 : 0.88, arc: 34
+                  duration: 340, holdMs: 120, highlight: true,
+                  rot0: ((idx % 3) - 1) * 5, rot1: 0, scale0: 1.14, scale1: takerIdx === S.me ? 0.96 : 0.88, arc: 28
                 });
-              }, idx * 130);
+              }, baseDelay + idx * 65);
             });
             bunyi('tarik');
           } else if (isDeckDraw) {
@@ -4895,11 +4910,18 @@ document.addEventListener('click', (e) => {
 if (!autoRejoiningOnBoot) connectLobbyPresence();
 
 function gabung(bots) {
+  const kodeVal = ($('kode').value || '').trim();
+  if (!bots && !kodeVal) {
+    pesan('Masukkan kode room terlebih dahulu.');
+    $('kode').focus();
+    return;
+  }
   ensureAudio();
   manualLeave = false;
-  showRoomSplash(bots, $('kode').value);
+  const roomKode = kodeVal || (bots ? ('AI' + Math.random().toString(36).slice(2, 6).toUpperCase()) : '');
+  showRoomSplash(bots, roomKode);
   try { if ($('nama').value.trim()) localStorage.setItem('remi_nama', $('nama').value.trim()); } catch {}
-  sambungWS(() => kirim({ t:'join', name:$('nama').value, avatar: localProfile.avatar || '', room:$('kode').value, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
+  sambungWS(() => kirim({ t:'join', name:$('nama').value, avatar: localProfile.avatar || '', room: roomKode, bots, targetScore:+($('setTarget')?.value || 400), turnSec:+($('setTimer')?.value || 30) }));
 }
 function tutupTopModal() {
   const modal = $('topModal');
@@ -5051,7 +5073,18 @@ if (_inviteRoom) {
     $('nama').focus();
   }
 }
-$('bKeluar').onclick = () => { bunyi('klik'); keluarKeLobi(); };
+$('bKeluar').onclick = () => {
+  bunyi('klik');
+  if (S.phase && S.phase !== 'lobby') {
+    bukaModalKonfirm('Apakah yakin ingin meninggalkan room?', () => keluarKeLobi(), {
+      title: 'Konfirmasi Keluar',
+      yesText: 'Ya, Keluar',
+      yesClass: 'btn cekih'
+    });
+    return;
+  }
+  keluarKeLobi();
+};
 
 function cekBisaSambungMeja() {
   return false;
@@ -5342,7 +5375,7 @@ function render() {
 
         ${!isSpec && occupiedCount ? `<div class="placard-actions">
           <button type="button" class="btn ${amReady ? 'emas' : 'utama'}" id="bSiapLobby">${amReady ? '✓ Sudah Siap (Batal)' : '✓ Konfirmasi Siap'}</button>
-          ${(S.isHost && occupiedCount < 4) ? '<button type="button" class="btn" id="bIsi">🤖 Isi Kursi dgn Bot</button>' : ''}
+          ${(S.isHost && occupiedCount < 4) ? '<button type="button" class="btn" id="bIsi">🤖 Tambahkan Bot</button>' : ''}
         </div>` : ''}
         ${!S.isHost ? '<div class="kecil" style="text-align:center;opacity:.8">Hanya Room Master (👑) yang dapat mengatur meja, mengisi Bot, atau mengeluarkan Bot.</div>' : ''}
       </div>
@@ -6030,6 +6063,12 @@ function tutupModalAmbil() {
 }
 
 function eksekusiAmbilBuangan(depthVal, handIds, discardIds, closeAfter = false) {
+  const { cw, ch } = getCardMetrics();
+  myPendingTakeHand = (handIds || []).map((id) => {
+    const el = document.querySelector(`#tangan .card[data-id="${id}"]`);
+    const card = (S.hand || []).find((c) => c.id === id) || null;
+    return card ? { card, pt: pusatRect(el || $('tangan'), cw, ch) } : null;
+  }).filter(Boolean);
   tutupModalAmbil();
   kirim({ t:'take', depth:depthVal, ids:handIds, discardIds, closeAfter });
   sel.clear();
@@ -6232,17 +6271,20 @@ function tutupModalKonfirm() {
   modal.classList.remove('buka');
   modal.innerHTML = '';
 }
-function bukaModalKonfirm(teks, onYes) {
+function bukaModalKonfirm(teks, onYes, opts = {}) {
   const modal = $('konfirmModal');
+  const title = opts.title || 'Konfirmasi Pembuangan';
+  const yesText = opts.yesText || 'Tetap Buang';
+  const yesClass = opts.yesClass || 'btn cekih';
   modal.innerHTML = `<div class="modal-panel">
     <div class="ambil-head">
-      <b>Konfirmasi Pembuangan</b>
+      <b>${esc(title)}</b>
       <button type="button" class="pop-tutup" id="bTutupKonfirm" aria-label="Tutup">✕</button>
     </div>
     <p style="margin:0;font-size:.84rem;line-height:1.45;color:rgba(238,240,230,.9)">${esc(teks)}</p>
     <div class="modal-actions">
       <button type="button" class="btn" id="bBatalKonfirm">Batal</button>
-      <button type="button" class="btn cekih" id="bYaKonfirm">Tetap Buang</button>
+      <button type="button" class="${esc(yesClass)}" id="bYaKonfirm">${esc(yesText)}</button>
     </div>
   </div>`;
   modal.classList.add('buka');
@@ -6758,13 +6800,17 @@ function getInstallEnv() {
   const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|BytedanceWebview|TikTok|Telegram/i.test(ua);
   const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
-  return { isInApp, isIos, isAndroid };
+  const isWindows = /Windows NT|Win32|Win64/i.test(ua);
+  const isDesktopOS = isWindows || (/Macintosh|Mac OS X/i.test(ua) && !isIos) || (/Linux/i.test(ua) && !isAndroid);
+  const isMobile = !isDesktopOS && (isAndroid || isIos || /Mobi|Mobile|Tablet/i.test(ua));
+  return { isInApp, isIos, isAndroid, isMobile };
 }
 
 function updateInstallBtnVisibility() {
   const btn = $('bInstallApp');
   if (!btn) return;
-  btn.style.display = isStandalonePwa() ? 'none' : 'inline-flex';
+  const { isMobile } = getInstallEnv();
+  btn.style.display = (isStandalonePwa() || !isMobile) ? 'none' : 'inline-flex';
 }
 
 function tutupInstallModal(rememberDismiss = false) {
@@ -6776,10 +6822,10 @@ function tutupInstallModal(rememberDismiss = false) {
 }
 
 function bukaInstallModal() {
-  if (isStandalonePwa()) return;
+  const { isInApp, isIos, isMobile } = getInstallEnv();
+  if (isStandalonePwa() || !isMobile) return;
   const modal = $('installModal');
   if (!modal) return;
-  const { isInApp, isIos } = getInstallEnv();
   const hasNative = !!_deferredInstallPrompt;
   const fallbackIconSvg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#07140d"/><rect x="4" y="4" width="88" height="88" rx="18" fill="none" stroke="#d4af37" stroke-width="3"/><text x="48" y="62" text-anchor="middle" font-size="46" fill="#facc15" font-family="serif">♠</text></svg>');
 
@@ -6883,7 +6929,8 @@ if ($('bInstallApp')) {
 
 // Tampilkan pop-up ajakan pasang aplikasi sekali saat masuk lobi (jika belum terpasang & tidak baru ditutup)
 setTimeout(() => {
-  if (isStandalonePwa() || S.phase !== 'lobby' || autoRejoiningOnBoot) return;
+  const { isMobile } = getInstallEnv();
+  if (!isMobile || isStandalonePwa() || S.phase !== 'lobby' || autoRejoiningOnBoot) return;
   const anyModalOpen = document.querySelector('.modal-backdrop.buka');
   if (anyModalOpen) return;
   try {
