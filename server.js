@@ -79,7 +79,7 @@ function upsertProfile(name, avatar, stats) {
   return cur;
 }
 
-function recordHumanRoundResult(player, isWinner, mode) {
+function recordHumanRoundResult(player, isRoundWinner, mode, isMatchEnd = false, isMatchWinner = false) {
   if (!player || player.isBot) return;
   const dispName = String(player.originalName || player.name || '').trim().slice(0, 12);
   if (!dispName || /^Bot\b/i.test(dispName)) return;
@@ -97,12 +97,16 @@ function recordHumanRoundResult(player, isWinner, mode) {
   };
   cur.name = dispName;
   if (player.avatar) cur.avatar = player.avatar;
-  cur.roundsPlayed = (cur.roundsPlayed || 0) + 1;
-  if (isWinner) {
-    cur.wins = (cur.wins || 0) + 1;
+  if (isRoundWinner) {
     if (mode === 'ngetoom') cur.ngetoom = (cur.ngetoom || 0) + 1;
     if (mode === 'cekih') cur.cekih = (cur.cekih || 0) + 1;
-    cur.lastWinAt = Date.now();
+  }
+  if (isMatchEnd) {
+    cur.roundsPlayed = (cur.roundsPlayed || 0) + 1;
+    if (isMatchWinner) {
+      cur.wins = (cur.wins || 0) + 1;
+      cur.lastWinAt = Date.now();
+    }
   }
   if (player.score > (cur.bestScore || 0)) cur.bestScore = player.score;
   leaderboard.set(key, cur);
@@ -582,12 +586,13 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     }
   }
 
+  const endCheck = game.matchEnd(room.players.map((pl) => pl.score), room.targetScore);
+  const isMatchEnd = !!endCheck;
   room.players.forEach((pl, idx) => {
     if (pl && !pl.isBot) {
-      recordHumanRoundResult(pl, winnerIdx === idx, mode);
+      recordHumanRoundResult(pl, winnerIdx === idx, mode, isMatchEnd, isMatchEnd && endCheck.champion === idx);
     }
   });
-  const endCheck = game.matchEnd(room.players.map((pl) => pl.score), room.targetScore);
   room.roundSummary = {
     round: room.round,
     winnerIdx,
@@ -632,7 +637,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     if (rooms.has(room.code) && room.phase === 'round_end') {
       startRound(room, nextStarter);
     }
-  }, 5000);
+  }, 9500);
 }
 
 function tryBotClose(room, cur, pIdx) {
