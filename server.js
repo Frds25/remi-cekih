@@ -395,7 +395,7 @@ function startRound(room, starterIdx = 0) {
     }
   }
   room.players[room.turn].hand.push(room.deck.pop());
-  const DEAL_ANIM_MS = 2600;
+  const DEAL_ANIM_MS = 3150;
   room.dealUntil = Date.now() + DEAL_ANIM_MS;
   room.deadline = room.dealUntil + (room.turnMs || TURN_MS);
   room.log = `Ronde ${room.round} dimulai! Giliran ${room.players[room.turn].name}.`;
@@ -713,7 +713,7 @@ function scheduleBotIfNeeded(room) {
   if (!cur || !cur.isBot) return;
 
   const waitDeal = room.dealUntil ? Math.max(0, room.dealUntil - Date.now()) : 0;
-  const botDelay = waitDeal > 0 ? waitDeal + 350 : 550;
+  const botDelay = waitDeal > 0 ? waitDeal + 450 : 550;
   room.botTimer = setTimeout(() => {
     try {
     if (room.phase !== 'play' || room.players[room.turn] !== cur) return;
@@ -1368,7 +1368,7 @@ function handleMessage(ws, raw) {
 
   if (room.phase !== 'play') return;
 
-  if (room.phase === 'play' && room.dealUntil && Date.now() < room.dealUntil && ['cekih_win', 'draw', 'take', 'meld', 'extend', 'discard', 'overflow_discard'].includes(m.t)) {
+  if (room.phase === 'play' && room.dealUntil && Date.now() < room.dealUntil && ['cekih_win', 'draw', 'take', 'meld', 'extend', 'discard', 'overflow_discard', 'ngetoom', 'cekih', 'pass_joker'].includes(m.t)) {
     return sendErr(ws, 'Tunggu pembagian kartu selesai...');
   }
 
