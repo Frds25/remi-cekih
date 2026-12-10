@@ -636,10 +636,9 @@
   #tangan .card[draggable="true"] { touch-action: none; }
   #tangan .card.dragging,
   #tangan .card.dragging:hover {
-    opacity: .88;
-    transform: rotate(0deg) translateY(-14px) scale(1.04);
-    box-shadow: 0 0 0 2px var(--amber-bright), 0 10px 20px rgba(0,0,0,0.55);
-    z-index: 35 !important;
+    opacity: .32;
+    transform: rotate(var(--rot, 0deg)) translateY(var(--arc, 0px)) scale(.95);
+    z-index: 25 !important;
   }
   #tangan .card.drop-before::after,
   #tangan .card.drop-after::after {
@@ -655,7 +654,8 @@
   #dragGhost {
     position: fixed; left: 0; top: 0; pointer-events: none; z-index: 150;
     width: var(--hcw); height: calc(var(--hcw)*1.42);
-    border-radius: 6px; overflow: hidden; opacity: .94;
+    background: var(--card-bg); border: 1px solid rgba(0,0,0,0.22);
+    border-radius: 6px; overflow: hidden; opacity: .96;
     box-shadow: 0 14px 28px rgba(0,0,0,0.65), 0 0 0 2px var(--amber-bright);
     will-change: transform; display: none;
   }
@@ -2510,7 +2510,7 @@ function art(c) {
     const pipSize = c.rank >= 9 ? 15 : 16;
     body = PIPS[c.rank].map(([x, y]) => suitGlyph(c.suit, x, y, pipSize, col, y > 70)).join('');
   }
-  const svg = `<svg viewBox="0 0 100 140">${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
+  const svg = `<svg viewBox="0 0 100 140"><rect x="0" y="0" width="100" height="140" rx="6" fill="#fcfaf5"/>${idx}<g transform="rotate(180 50 70)">${idx}</g>${body}</svg>`;
   if (c.id) _artCache.set(c.id, svg);
   return svg;
 }
@@ -5178,7 +5178,7 @@ $('felt').addEventListener('drop', (e) => {
       e.preventDefault();
       const idToExt = dragId;
       dragId = null; dropPlan = null;
-      clearDropZones();
+      clearDropZones(); hideDragGhost();
       sambungKartuById(idToExt, ownerIdx, meldIdx);
       return;
     }
@@ -5188,7 +5188,7 @@ $('felt').addEventListener('drop', (e) => {
     e.preventDefault();
     const idToDisc = dragId;
     dragId = null; dropPlan = null;
-    clearDropZones();
+    clearDropZones(); hideDragGhost();
     buangKartuById(idToDisc);
   }
 });
@@ -5206,12 +5206,21 @@ $('tangan').addEventListener('dragstart', (e) => {
     try { e.dataTransfer.setData('text/plain', dragId); } catch {}
     try { e.dataTransfer.setDragImage(EMPTY_DRAG_IMG, 0, 0); } catch {}
   }
+  const cardObj = S.hand.find(c => c.id === dragId);
+  if (cardObj && (e.clientX || e.clientY)) showDragGhost(cardObj, e.clientX, e.clientY);
   const activeId = dragId;
   requestAnimationFrame(() => {
     if (dragId !== activeId) return;
     const el = document.querySelector(`#tangan .card[data-id="${activeId}"]`);
     if (el) el.classList.add('dragging');
   });
+});
+document.addEventListener('dragover', (e) => {
+  if (!dragId || isTouchDragging) return;
+  if (e.clientX || e.clientY) {
+    const cardObj = S.hand.find(c => c.id === dragId);
+    if (cardObj) showDragGhost(cardObj, e.clientX, e.clientY);
+  }
 });
 
 function updateDropPreview(clientX) {
@@ -5252,6 +5261,7 @@ function commitDropPlan() {
   }
   dragId = null;
   dropPlan = null;
+  hideDragGhost();
   render();
 }
 
@@ -5300,6 +5310,7 @@ $('tangan').addEventListener('touchmove', (e) => {
 
   const cardObj = S.hand.find(c => c.id === dragId);
   if (!cardObj) { resetAllDragState(); return; }
+  showDragGhost(cardObj, t.clientX, t.clientY);
 
   const tanganRect = $('tangan').getBoundingClientRect();
   const canAct = S.phase === 'play' && S.turn === S.me && S.step === 'act';
