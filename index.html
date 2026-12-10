@@ -5980,12 +5980,8 @@ $('felt').addEventListener('click', (e) => {
     return bukaProfilPemain(+profEl.dataset.profileSeat);
   }
   const g = e.target.closest('[data-meld]'); if (!g) return;
-  if (sel.size === 0) {
-    bunyi('klik');
-    return bukaInspekPemain(+g.dataset.owner);
-  }
-  if (sel.size !== 1) return pesan('Pilih tepat 1 kartu dari tangan untuk menyambung.');
-  sambungKartuById([...sel][0], +g.dataset.owner, +g.dataset.meld);
+  bunyi('klik');
+  return bukaInspekPemain(+g.dataset.owner);
 });
 
 // ---------- Modal Ambil Buangan (termasuk Opsi Ambil & Tutup!) ----------
