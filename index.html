@@ -6902,8 +6902,9 @@ render();
 // ---------- Notifikasi Update Otomatis & PWA Service Worker ----------
 let _updateCountdownTimer = null;
 function restartWebUntukUpdate() {
+  if (window._restartingForUpdate) return;
+  window._restartingForUpdate = true;
   window._countdownFinishedWaitingServer = false;
-  try { sessionStorage.setItem('remi_just_restarted_at', String(Date.now())); } catch {}
   let overlay = $('updateCountdownBanner');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -6918,7 +6919,7 @@ function restartWebUntukUpdate() {
 }
 
 function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung') {
-  if (_updateCountdownTimer || window._countdownFinishedWaitingServer) return;
+  if (_updateCountdownTimer || window._countdownFinishedWaitingServer || window._restartingForUpdate) return;
   let sisa = Math.max(1, Math.round(Number(seconds) || 10));
   let overlay = $('updateCountdownBanner');
   if (!overlay) {
@@ -6956,23 +6957,6 @@ function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung
 }
 
 if ('serviceWorker' in navigator) {
-  let _hadSwController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!_hadSwController) { _hadSwController = true; return; }
-    try {
-      const justAt = Number(sessionStorage.getItem('remi_just_restarted_at') || 0);
-      if (justAt && (Date.now() - justAt) < 25000) {
-        sessionStorage.removeItem('remi_just_restarted_at');
-        return;
-      }
-    } catch {}
-    window._newServerReady = true;
-    if (window._countdownFinishedWaitingServer) {
-      restartWebUntukUpdate();
-      return;
-    }
-    tampilUpdateCountdown(10, 'Pembaruan aplikasi sedang berlangsung');
-  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
