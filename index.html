@@ -6949,7 +6949,46 @@ function tampilUpdateCountdown(seconds = 10, msg = 'Pembaruan sedang berlangsung
         return;
       }
       window._countdownFinishedWaitingServer = true;
-      overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">⏳</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Menunggu Pembaruan Server...</div><div style="font-size:.84rem;opacity:.88;line-height:1.45">Permainan tetap dijeda aman. Web akan otomatis restart begitu server baru siap.</div></div>`;
+      const waitStart = Date.now();
+      const renderWaitBox = (showManualBtn) => {
+        overlay.innerHTML = `<div style="background:linear-gradient(145deg,#0d2618,#07160e);border:1.5px solid #d4af37;border-radius:18px;padding:22px 24px;max-width:360px;width:100%;text-align:center;color:#f3f5ec;box-shadow:0 20px 48px rgba(0,0,0,.7)"><div style="font-size:1.8rem;margin-bottom:8px">⏳</div><div style="font-size:1.05rem;font-weight:800;color:#facc15;margin-bottom:6px">Menunggu Pembaruan Server...</div><div style="font-size:.84rem;opacity:.88;line-height:1.45">Permainan tetap dijeda aman. Web akan otomatis restart begitu server baru siap.</div>${showManualBtn ? '<button type="button" id="bManualReloadUpdate" class="btn emas" style="margin-top:12px;padding:8px 14px;font-size:.82rem">Muat Ulang Sekarang</button>' : ''}</div>`;
+        if (showManualBtn && $('bManualReloadUpdate')) {
+          $('bManualReloadUpdate').onclick = () => restartWebUntukUpdate();
+        }
+      };
+      renderWaitBox(false);
+      if (!window._waitServerPollTimer) {
+        let shownManual = false;
+        window._waitServerPollTimer = setInterval(async () => {
+          if (!window._countdownFinishedWaitingServer || window._restartingForUpdate) {
+            clearInterval(window._waitServerPollTimer);
+            window._waitServerPollTimer = null;
+            return;
+          }
+          const elapsed = Date.now() - waitStart;
+          if (elapsed >= 90000) {
+            clearInterval(window._waitServerPollTimer);
+            window._waitServerPollTimer = null;
+            restartWebUntukUpdate();
+            return;
+          }
+          if (!shownManual && elapsed >= 45000) {
+            shownManual = true;
+            renderWaitBox(true);
+          }
+          try {
+            const res = await fetch('/api/health?_t=' + Date.now(), { cache: 'no-store' });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.bootId && window._knownServerBootId && data.bootId !== window._knownServerBootId) {
+                clearInterval(window._waitServerPollTimer);
+                window._waitServerPollTimer = null;
+                restartWebUntukUpdate();
+              }
+            }
+          } catch {}
+        }, 2500);
+      }
       return;
     }
     renderOverlay();

@@ -2150,6 +2150,9 @@ const server = http.createServer((req, res) => {
   } else if (reqPath === '/api/leaderboard') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ list: getTopLeaderboard(10) }));
+  } else if (reqPath === '/api/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, bootId: SERVER_BOOT_ID }));
   } else if (reqPath === '/api/rtc-config') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(getRtcConfig()));
