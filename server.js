@@ -632,7 +632,7 @@ function finishRound(room, winnerIdx, mode, tutupanCard, tercekihIdx = null) {
     if (rooms.has(room.code) && room.phase === 'round_end') {
       startRound(room, nextStarter);
     }
-  }, 14500);
+  }, 5000);
 }
 
 function tryBotClose(room, cur, pIdx) {
