@@ -10,6 +10,33 @@ process.on('uncaughtException', (err) => { console.error('Uncaught exception:', 
 process.on('unhandledRejection', (err) => { console.error('Unhandled rejection:', err); });
 const TURN_MS = 30000;
 const rooms = new Map();
+let _rtcEpochSeq = 1;
+const nextRtcEpoch = () => ++_rtcEpochSeq;
+
+function getRtcConfig() {
+  const defaultIce = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ];
+  if (process.env.RTC_ICE_SERVERS_JSON) {
+    try {
+      const parsed = JSON.parse(process.env.RTC_ICE_SERVERS_JSON);
+      if (Array.isArray(parsed) && parsed.length) return { iceServers: parsed, iceCandidatePoolSize: 4 };
+    } catch {}
+  }
+  const iceServers = [...defaultIce];
+  if (process.env.TURN_URLS) {
+    const urls = process.env.TURN_URLS.split(',').map((s) => s.trim()).filter(Boolean);
+    if (urls.length) {
+      const turnEntry = { urls };
+      if (process.env.TURN_USERNAME) turnEntry.username = process.env.TURN_USERNAME;
+      if (process.env.TURN_CREDENTIAL) turnEntry.credential = process.env.TURN_CREDENTIAL;
+      iceServers.push(turnEntry);
+    }
+  }
+  return { iceServers, iceCandidatePoolSize: 4 };
+}
 
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
@@ -234,7 +261,7 @@ function buildPublicPlayersView(room, revealAll) {
 
 function broadcast(room) {
   const revealAll = room.phase === 'round_end' || room.phase === 'match_end';
-  const specList = (room.spectators || []).map((s) => ({ id: s.id, name: s.name, micOn: !!s.micOn, wantTakeover: !!s.wantTakeover }));
+  const specList = (room.spectators || []).map((s) => ({ id: s.id, name: s.name, micOn: !!s.micOn, rtcEpoch: s.rtcEpoch || 1, wantTakeover: !!s.wantTakeover }));
   const publicPlayers = buildPublicPlayersView(room, revealAll);
 
   room.players.forEach((p, i) => {
@@ -498,7 +525,7 @@ function processPendingBotTakeovers(room) {
     bp.ws = sp.ws;
     bp.isBot = false;
     bp.disconnected = false;
-    bp.rtcEpoch = (bp.rtcEpoch || 1) + 1;
+    bp.rtcEpoch = nextRtcEpoch();
     bp.micOn = !!sp.micOn;
     bp.name = sp.name;
     bp.originalName = sp.name;
@@ -1109,7 +1136,7 @@ function handleMessage(ws, raw) {
     const name = String(m.name || presName).trim().slice(0, 14) || 'Penonton';
     if (!room.spectators) room.spectators = [];
     room.spectators = room.spectators.filter((s) => s.id !== ws._clientId);
-    room.spectators.push({ id: ws._clientId, ws, name, micOn: false, wantTakeover: false });
+    room.spectators.push({ id: ws._clientId, ws, name, micOn: false, rtcEpoch: nextRtcEpoch(), wantTakeover: false });
     ws._spectateRoom = room;
     broadcast(room);
     broadcastNotice(room, `${name} masuk sebagai penonton.`);
@@ -1139,7 +1166,7 @@ function handleMessage(ws, raw) {
       let sp = room.spectators.find((s) => s.ws === ws);
       if (!sp) {
         if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
-        sp = { id: ws._clientId, ws, name, micOn: false, wantTakeover: !m.cancel };
+        sp = { id: ws._clientId, ws, name, micOn: false, rtcEpoch: nextRtcEpoch(), wantTakeover: !m.cancel };
         room.spectators.push(sp);
         ws._spectateRoom = room;
       } else {
@@ -1156,12 +1183,15 @@ function handleMessage(ws, raw) {
     }
 
     // Di luar fase play (lobby / round_end / match_end), langsung ambil alih kursi Bot
+    const prevSpec = ws._spectateRoom && (ws._spectateRoom.spectators || []).find((s) => s.ws === ws);
+    const prevMicOn = prevSpec ? !!prevSpec.micOn : false;
     if (ws._room || ws._spectateRoom) detachSocketFromRoom(ws);
     const bp = room.players[botIdx];
     bp.ws = ws;
     bp.isBot = false;
     bp.disconnected = false;
-    bp.rtcEpoch = (bp.rtcEpoch || 1) + 1;
+    bp.micOn = prevMicOn;
+    bp.rtcEpoch = nextRtcEpoch();
     bp.avatar = sanitizeAvatar(m.avatar || (ws._presence && ws._presence.avatar) || '');
     bp.name = name;
     bp.originalName = name;
@@ -1673,6 +1703,9 @@ const server = http.createServer((req, res) => {
   } else if (reqPath === '/api/leaderboard') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ list: getTopLeaderboard(10) }));
+  } else if (reqPath === '/api/rtc-config') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(getRtcConfig()));
   } else {
     res.writeHead(404);
     res.end();
@@ -1742,7 +1775,7 @@ function getOnlineUsersList() {
       stats
     });
   }
-  const rank = { lobby: 0, waiting: 1, playing: 2 };
+  const rank = { lobby: 0, waiting: 1, playing: 2, spectating: 3 };
   list.sort((a, b) => (rank[a.status] - rank[b.status]) || a.label.localeCompare(b.label));
   return list;
 }
@@ -1764,7 +1797,7 @@ wss.on('connection', (ws) => {
   ws._clientId = crypto.randomBytes(4).toString('hex');
   ws._presence = { id: ws._clientId, name: '', device: 'Perangkat' };
   try {
-    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, list: getOnlineUsersList(), rooms: getPublicRoomsList() }));
+    ws.send(JSON.stringify({ t: 'presence_ack', id: ws._clientId, rtcConfig: getRtcConfig(), list: getOnlineUsersList(), rooms: getPublicRoomsList() }));
   } catch {}
   ws.missedPings = 0;
   ws.on('pong', () => { ws.missedPings = 0; });
