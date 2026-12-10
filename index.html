@@ -309,8 +309,10 @@
     overflow: hidden; text-overflow: ellipsis;
   }
   .cards-pill.mati { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
-  .settings-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .settings-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; min-width: 0; max-width: 100%; }
+  .settings-row label { min-width: 0; max-width: 100%; }
   .settings-row select {
+    width: 100%; min-width: 0; max-width: 100%;
     font: inherit; padding: 9px 10px; border-radius: 8px;
     border: 1px solid var(--border-strong); background: var(--bg); color: var(--text);
     font-size: .82rem; font-weight: 600;
@@ -767,7 +769,9 @@
     position: fixed; inset: 0; z-index: 140;
     display: flex; flex-direction: column;
     background: var(--bg);
-    overflow-y: auto;
+    width: 100%; max-width: 100vw;
+    overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior-x: none; touch-action: pan-y;
   }
   .lobby-nav {
     flex: 0 0 auto; position: sticky; top: 0; z-index: 20;
@@ -969,14 +973,14 @@
   @media (max-width: 780px) {
     #felt.dalam-lobby #pusat { justify-content: flex-start; padding: 8px 6px; }
     .lobby-nav { padding: 10px 14px; }
-    .lobby-main { grid-template-columns: 1fr; padding: 12px 14px 24px; gap: 12px; }
+    .lobby-main { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 24px; gap: 12px; max-width: 100%; overflow-x: hidden; }
     .lobby-col-left, .lobby-col-right, .lobby-side { display: contents; }
     #lobbyProfileCard { order: 1; }
     #gabung { order: 2; }
     #lobbyCommunityCard { order: 3; }
     #lobbyRulesCard { order: 4; }
-    .panel { padding: 16px; gap: 12px; }
-    .side-card { padding: 14px 15px; gap: 10px; }
+    .panel { padding: 16px; gap: 12px; min-width: 0; max-width: 100%; }
+    .side-card { padding: 14px 15px; gap: 10px; min-width: 0; max-width: 100%; }
   }
 
   /* Area Buangan */
@@ -1087,7 +1091,7 @@
     .side-tab { padding: 5px 8px; font-size: .73rem; }
     #lobbyRoomsBox, #lobbyOnlineBox, #lobbyTopBox { max-height: 220px; }
     .lobby-main { padding: 10px 10px max(22px, env(safe-area-inset-bottom)); gap: 10px; }
-    .settings-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .settings-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
     .lobby-placard { padding: 10px 10px; gap: 6px; }
     .kode { font-size: 1.15rem; padding: 4px 12px; }
 
@@ -2790,10 +2794,15 @@ const RTC_CFG = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun3.l.google.com:19302' },
-    { urls: 'stun:stun4.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' }
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    {
+      urls: [
+        'turn:free.expressturn.com:3478',
+        'turn:free.expressturn.com:3478?transport=tcp'
+      ],
+      username: '000000002112301789',
+      credential: 'HsWldrBivHMAEtF1lHwrgnPScdM='
+    }
   ],
   iceCandidatePoolSize: 4
 };
