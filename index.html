@@ -651,7 +651,7 @@
   .btn-mini:hover { background: var(--border); }
   .btn-mini.emas { background: var(--amber); border-color: var(--amber); color: #fff; }
   .round-progress { width: 100%; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 2px; }
-  .round-progress i { display: block; height: 100%; width: 100%; background: var(--accent-bright); animation: roundCount 4.5s linear forwards; }
+  .round-progress i { display: block; height: 100%; width: 100%; background: var(--accent-bright); animation: roundCount 5s linear forwards; }
   @keyframes roundCount { from { width: 100%; } to { width: 0%; } }
   #tangan .card.gap { margin-left: var(--gap) !important; }
 
@@ -1518,7 +1518,6 @@
     <div id="log"></div>
     <div class="kanan-atas">
       <div id="waktu"></div>
-      <button type="button" id="bUrut" title="Rapikan kartu dengan prioritas Seri" style="display:none">⇅ Seri</button>
       <button type="button" id="bSuara" aria-label="Suara" title="Suara: On" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
       <button type="button" id="bMic" aria-label="Mikrofon" title="Mikrofon: Mati"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       <button type="button" id="bBantuan" title="Tips &amp; Peraturan" aria-expanded="false" aria-controls="bantuanPopover">?</button>
@@ -3443,40 +3442,43 @@ function renderPublicRooms() {
 }
 
 function renderOnlineLists() {
+  const meUser = (onlineUsers || []).find((u) => u.id === myClientId);
   const others = (onlineUsers || []).filter((u) => u.id !== myClientId);
-  const myName = ($('nama')?.value || '').trim();
-  const myVisible = myName || detectDeviceLabel();
   const badge = $('onlineCountBadge');
   if (badge) badge.textContent = String(onlineUsers.length);
   if ($('onlineCountNav')) $('onlineCountNav').textContent = `${onlineUsers.length} Online`;
 
-  const renderRows = (emptyMsg) => {
-    if (!others.length) {
+  const renderRows = (emptyMsg, includeSelf = true) => {
+    const rows = includeSelf && meUser ? [meUser, ...others] : others;
+    if (!rows.length) {
       return `<p class="kecil" style="padding:8px 2px;text-align:center;color:var(--muted)">${emptyMsg}</p>`;
     }
-    return `<div class="online-list">${others.map((u) => {
+    return `<div class="online-list">${rows.map((u) => {
+      const isSelf = u.id === myClientId;
       const dotCls = u.status === 'playing' ? 'playing' : (u.status === 'waiting' ? 'waiting' : '');
       const stTxt = u.status === 'playing' ? 'In Game' : (u.status === 'spectating' ? 'Menonton' : (u.status === 'waiting' ? (u.roomCode ? `Di Meja #${esc(u.roomCode)}` : 'Di Meja') : 'Di Lobby'));
       const sub = u.hasName ? `${u.device} • ${stTxt}` : `Belum isi nama • ${stTxt}`;
       const sameRoom = S.code && u.roomCode === S.code;
-      const canInv = !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
-      const btnTxt = sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'In Game' : 'Undang');
-      const initChar = esc(([...String(u.label || '?')][0] || '?').toUpperCase());
-      const avHtml = u.avatar ? `<img src="${u.avatar}" alt="">` : initChar;
+      const canInv = !isSelf && !sameRoom && u.status !== 'playing' && u.status !== 'spectating';
+      const btnTxt = isSelf ? 'Kamu' : (sameRoom ? 'Di Meja' : (u.status === 'playing' ? 'In Game' : 'Undang'));
+      const dispName = isSelf ? (u.hasName ? u.label : (($('nama')?.value || '').trim() || u.label)) : u.label;
+      const dispAvatar = isSelf ? (localProfile.avatar || u.avatar || '') : (u.avatar || '');
+      const initChar = esc(([...String(dispName || '?')][0] || '?').toUpperCase());
+      const avHtml = dispAvatar ? `<img src="${dispAvatar}" alt="">` : initChar;
       return `<div class="online-item">
-        <div class="online-info" data-view-online-profile="${esc(u.id)}" title="Klik untuk melihat detail profil ${esc(u.label)}">
+        <div class="online-info" data-view-online-profile="${esc(u.id)}" title="Klik untuk melihat detail profil ${esc(dispName)}">
           <div class="online-av-wrap">
             <div class="online-av">${avHtml}</div>
             <span class="online-dot ${dotCls}"></span>
           </div>
           <div class="online-meta">
-            <span class="online-name">${esc(u.label)}</span>
+            <span class="online-name">${esc(dispName)}${isSelf ? ' <span style="color:var(--accent-bright);font-size:.66rem">(Kamu)</span>' : ''}</span>
             <span class="online-sub">${esc(sub)}</span>
           </div>
         </div>
         <div class="online-actions">
-          <button type="button" class="btn-online-prof" data-view-online-profile="${esc(u.id)}" title="Lihat profil ${esc(u.label)}">Profil</button>
-          <button type="button" class="btn-invite" data-invite-id="${esc(u.id)}" ${canInv ? '' : 'disabled'}>${btnTxt}</button>
+          <button type="button" class="btn-online-prof" data-view-online-profile="${esc(u.id)}" title="Lihat profil ${esc(dispName)}">Profil</button>
+          ${isSelf ? '' : `<button type="button" class="btn-invite" data-invite-id="${esc(u.id)}" ${canInv ? '' : 'disabled'}>${btnTxt}</button>`}
         </div>
       </div>`;
     }).join('')}</div>`;
@@ -3484,15 +3486,16 @@ function renderOnlineLists() {
 
   const lobbyBox = $('lobbyOnlineBox');
   if (lobbyBox) {
-    lobbyBox.innerHTML = renderRows('Belum ada pemain lain yang online saat ini.');
+    lobbyBox.innerHTML = renderRows('Belum ada pemain yang online saat ini.', true);
   }
   const placardBox = $('placardOnlineList');
   if (placardBox) {
-    placardBox.innerHTML = renderRows('Belum ada pemain lain yang online di lobi.');
+    placardBox.innerHTML = renderRows('Belum ada pemain lain yang online di lobi.', false);
   }
 }
 
 function bukaProfilOnline(clientId) {
+  if (clientId === myClientId) return bukaProfilModal();
   const modal = $('profileModal');
   const u = (onlineUsers || []).find((x) => x.id === clientId);
   if (!modal || !u) return;
@@ -4574,6 +4577,7 @@ function render() {
     </div>`;
     $('pusat').innerHTML = `<div class="deckrow">
         <div class="tumpuk ${bisaTarikDeck ? 'bisa-tarik' : ''}" title="${bisaTarikDeck ? 'Klik untuk ambil kartu dari Deck' : 'Tumpukan Deck'}"><i class="mb"></i><i class="mb"></i><i class="mb"></i><b>DECK • ${S.deck}</b></div>
+        ${!isSpec ? `<button type="button" class="btn-mini" id="bUrut" title="Rapikan kartu tangan otomatis (Seri / Angka)" ${isOverflow ? 'disabled' : ''}>${autoDir === 'angka' ? '⇅ Angka' : '⇅ Seri'}</button>` : ''}
         ${deadHTML}
       </div>
       <div class="ular-wrap">
@@ -4592,7 +4596,6 @@ function render() {
   const onlyJokersLeft = act && S.hand.length > 0 && S.hand.every((c) => c.rank === 0);
   const sp = S.siap || {};
   $('aksi').style.display = (lobby || isSpec) ? 'none' : '';
-  $('bUrut').style.display = (lobby || isSpec) ? 'none' : 'inline-flex';
   $('bSuara').style.display = (lobby || isSpec) ? 'none' : 'inline-flex';
   const brandSub = document.querySelector('.brand-sub');
   if (brandSub) brandSub.textContent = lobby ? `Ruang Tunggu • ${S.code || ''}` : `Ronde ${S.round || 1} • Target ${S.targetScore || 400}`;
@@ -4621,7 +4624,7 @@ function render() {
   } else if (specBar) {
     specBar.style.display = 'none';
   }
-  $('bUrut').disabled = isSpec || isOverflow;
+  if ($('bUrut')) $('bUrut').disabled = isSpec || isOverflow;
   $('bDeck').disabled = !draw;
   $('bBuang').disabled = !(draw && S.discard.length > 0);
   $('bBuang').textContent = depth ? `Buangan (${depth})` : 'Buangan';
@@ -5246,17 +5249,19 @@ function cariOpsiAmbilBuangan(depthVal, preferredIds) {
                     exactPref
                   });
                 }
-                options.push({
-                  meld: sortMeldCardsLokal(meld),
-                  isSeri: isSeriLokal(meld),
-                  handIds: hIds,
-                  discardIds: dIds,
-                  leftover,
-                  tutupanCard: null,
-                  closeAfter: false,
-                  matchedPref,
-                  exactPref
-                });
+                if (sisaTangan.length >= 2) {
+                  options.push({
+                    meld: sortMeldCardsLokal(meld),
+                    isSeri: isSeriLokal(meld),
+                    handIds: hIds,
+                    discardIds: dIds,
+                    leftover,
+                    tutupanCard: null,
+                    closeAfter: false,
+                    matchedPref,
+                    exactPref
+                  });
+                }
               }
             }
           }
@@ -5766,13 +5771,13 @@ setInterval(() => {
   }
 }, 250);
 
-$('bUrut').onclick = () => {
-  if (S.step === 'overflow') return;
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('#bUrut');
+  if (!btn || btn.disabled || S.step === 'overflow') return;
   if (autoDir === 'seri') {
     const sorted = rapikanSeriPrioritas(S.hand);
     manualOrder = sorted.map(c => c.id);
     autoDir = 'angka';
-    $('bUrut').textContent = '⇅ Angka';
   } else {
     const sorted = [...S.hand].sort((a, b) => {
       if (a.rank === 0 && b.rank === 0) return 0;
@@ -5782,11 +5787,10 @@ $('bUrut').onclick = () => {
     });
     manualOrder = sorted.map(c => c.id);
     autoDir = 'seri';
-    $('bUrut').textContent = '⇅ Seri';
   }
   bunyi('klik');
   render();
-};
+});
 $('bMic').onclick = toggleMic;
 document.addEventListener('pointerdown', () => {
   document.querySelectorAll('#rtcAudioContainer audio').forEach(a => {
