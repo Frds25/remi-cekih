@@ -580,7 +580,7 @@ function bestBotDiscard(hand, player) {
 function matchEnd(playersOrScores, targetScore = 400) {
   if (!Array.isArray(playersOrScores) || !playersOrScores.length) return null;
   const scores = playersOrScores.map((p) => (typeof p === 'number' ? p : (p && p.score) || 0));
-  if (!scores.some((s) => Math.abs(s) >= targetScore)) return null;
+  if (!scores.some((s) => s >= targetScore)) return null;
   let champIdx = 0;
   for (let i = 1; i < scores.length; i++) {
     if (scores[i] > scores[champIdx]) champIdx = i;
