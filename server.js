@@ -2156,6 +2156,19 @@ const server = http.createServer((req, res) => {
   } else if (reqPath === '/api/rtc-config') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(getRtcConfig()));
+  } else if (/^\/google[a-zA-Z0-9_-]+\.html$/.test(reqPath)) {
+    const gPath = path.join(__dirname, reqPath.slice(1));
+    fs.readFile(gPath, (errRead, data) => {
+      if (errRead) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+  } else if (reqPath === '/robots.txt') {
+    const rPath = path.join(__dirname, 'robots.txt');
+    fs.readFile(rPath, (errRead, data) => {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(errRead ? 'User-agent: *\nAllow: /\n' : data);
+    });
   } else {
     res.writeHead(404);
     res.end();
