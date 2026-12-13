@@ -2165,10 +2165,19 @@ const server = http.createServer((req, res) => {
     });
   } else if (reqPath === '/robots.txt') {
     const rPath = path.join(__dirname, 'robots.txt');
+    const hostProto = req.headers['x-forwarded-proto'] || 'https';
+    const hostName = req.headers.host || 'boboiboy-nyekih.up.railway.app';
     fs.readFile(rPath, (errRead, data) => {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(errRead ? 'User-agent: *\nAllow: /\n' : data);
+      res.end(errRead ? `User-agent: *\nAllow: /\nSitemap: ${hostProto}://${hostName}/sitemap.xml\n` : data);
     });
+  } else if (reqPath === '/sitemap.xml') {
+    const hostProto = req.headers['x-forwarded-proto'] || 'https';
+    const hostName = req.headers.host || 'boboiboy-nyekih.up.railway.app';
+    const today = new Date().toISOString().slice(0, 10);
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${hostProto}://${hostName}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(xml);
   } else {
     res.writeHead(404);
     res.end();
